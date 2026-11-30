@@ -221,11 +221,13 @@ def index_doc(grouped, meta, has_report):
         for row in skipped_files:
             if not isinstance(row, dict):
                 continue
-            path = str(row.get("path") or "").strip()
+            path = str(row.get("path") or "")
             reason = str(row.get("reason") or "").strip()
             if not path:
                 continue
-            lines.append(f"| `{path}` | {reason or 'unspecified'} |")
+            display_path = (path.replace("\\", "\\\\").replace("\n", "\\n")
+                            .replace("\t", "\\t").replace("|", "\\|").replace("`", "\\`"))
+            lines.append(f"| `{display_path}` | {reason or 'unspecified'} |")
         lines += [""]
 
     lines += ["## Files in this bundle", ""]

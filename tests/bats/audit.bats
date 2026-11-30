@@ -129,6 +129,19 @@ EOF
   [[ "$output" == *"SKIP"*"src/outside-link.py"*"symlink"* ]]
 }
 
+@test "audit: a tracked file beneath a replaced symlinked directory is skipped" {
+  mkdir -p src/module
+  echo 'secret outside the repo' >src/module/file.py
+  git add src/module/file.py && git commit -qm module
+  mv src/module "${BATS_TEST_TMPDIR}/outside-module"
+  ln -s "${BATS_TEST_TMPDIR}/outside-module" src/module
+
+  run bash "${AUDIT}" --list-files
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"src/module/file.py"$'\n'* ]] || false
+  [[ "$output" == *"SKIP"*"src/module/file.py"*"symlink"* ]]
+}
+
 @test "audit: tracked paths with reserved delimiters are skipped" {
   echo "x" >"src/pipe|name.py"
   git add "src/pipe|name.py" && git commit -qm pipe
@@ -136,6 +149,27 @@ EOF
   [ "$status" -eq 0 ]
   [[ "$output" != *"src/pipe|name.py"$'\n'* ]] || false
   [[ "$output" == *"SKIP"*"src/pipe|name.py"*"unsupported path characters"* ]]
+}
+
+@test "audit: skipped delimiter-bearing filenames round-trip in coverage" {
+  local tab_path=$'src/tab\tname.py' newline_path=$'src/new\nline.py'
+  echo x >"${tab_path}"
+  echo x >"${newline_path}"
+  echo x >"src/pipe|name.py"
+  git add -A && git commit -qm delimiters
+
+  bash "${AUDIT}" --output-parent-dir "${OUT_PARENT}" >/dev/null 2>&1
+  local dir; dir="$(_bundle)"
+  python3 - "${dir}/coverage.json" "${tab_path}" "${newline_path}" <<'PY'
+import json, sys
+data = json.load(open(sys.argv[1], encoding="utf-8"))
+skipped = {row["path"]: row["reason"] for row in data["skipped_files"]}
+assert set(sys.argv[2:]) | {"src/pipe|name.py"} <= set(skipped)
+assert all("unsupported path characters" in skipped[p] for p in set(sys.argv[2:]) | {"src/pipe|name.py"})
+PY
+  grep -Fq 'src/new\nline.py' "${dir}/_INDEX.md"
+  grep -Fq 'src/tab\tname.py' "${dir}/_INDEX.md"
+  grep -Fq 'src/pipe\|name.py' "${dir}/_INDEX.md"
 }
 
 @test "audit: a binary file is skipped, and says so" {
@@ -171,7 +205,7 @@ EOF
 @test "audit: outside a git repo is a config error" {
   cd "${BATS_TEST_TMPDIR}"
   mkdir -p notarepo && cd notarepo
-  run bash "${AUDIT}" --list-files
+  GIT_CEILING_DIRECTORIES="${BATS_TEST_TMPDIR}" run bash "${AUDIT}" --list-files
   [ "$status" -eq 2 ]
   [[ "$output" == *"Not a git repository"* ]]
 }
@@ -188,6 +222,16 @@ EOF
   run bash "${AUDIT}" --dry-run
   [ "$status" -eq 0 ]
   [[ "$output" == *"Profile:"*"base"* ]]
+}
+
+@test "audit: --help uses valid profile examples and literal base/none text" {
+  run bash "${AUDIT}" --help
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"--profile base,cms-ars-5.1"* ]]
+  [[ "$output" == *'default `base`'* ]]
+  [[ "$output" == *'entry must be `base` (the shared floor) or `none`'* ]]
+  [[ "$output" != *"command not found"* ]]
+  [[ "$output" != *"--profile cms-ars-5.1"* ]]
 }
 
 @test "audit: a bare profile name without base is refused" {
@@ -337,6 +381,60 @@ EOF
   grep -q 'Cleared 1 prior finding' "${dir}/report.md"
 }
 
+@test "audit: --resume drops findings for deleted tracked files while auditing new work" {
+  _seg "src/app.py" CRITICAL "deleted finding"
+  bash "${AUDIT}" --output-parent-dir "${OUT_PARENT}" src/app.py >/dev/null 2>&1
+  git rm -q src/app.py && git commit -qm "delete app"
+  echo 'print("new")' >src/new.py
+  git add src/new.py && git commit -qm "add new"
+  write_audit_response "${STUB_RESPONSE_FILE}" AUDIT_CLEAN APPROVE '[]'
+
+  bash "${AUDIT}" --output-parent-dir "${OUT_PARENT}" --resume src/ >/dev/null 2>&1
+  local dir; dir="$(_bundle)"
+  ! grep -q 'deleted finding' "${dir}/findings.json"
+  grep -q '"review_action": "APPROVE"' "${dir}/findings.json"
+  ! grep -q '"path": "src/app.py"' "${dir}/coverage.json"
+}
+
+@test "audit: --resume reconciles deleted findings without calling a model" {
+  _seg "src/app.py" CRITICAL "deleted finding"
+  bash "${AUDIT}" --output-parent-dir "${OUT_PARENT}" >/dev/null 2>&1
+  git rm -q src/app.py && git commit -qm "delete app"
+  local dir; dir="$(_bundle)"
+  local calls_before; calls_before="$(wc -l <"${STUB_CALLS}" | tr -d ' ')"
+
+  run bash "${AUDIT}" --output-parent-dir "${OUT_PARENT}" --resume
+  [ "$status" -eq 0 ]
+  [ "$(wc -l <"${STUB_CALLS}" | tr -d ' ')" -eq "${calls_before}" ]
+  ! grep -q 'deleted finding' "${dir}/findings.json"
+  ! grep -q '"path": "src/app.py"' "${dir}/coverage.json"
+  grep -q 'No findings' "${dir}/_INDEX.md"
+}
+
+@test "audit: --resume --json-only drops findings for deleted files with unchanged scope" {
+  _seg "src/app.py" CRITICAL "deleted finding"
+  bash "${AUDIT}" --output-parent-dir "${OUT_PARENT}" >/dev/null 2>&1
+  git rm -q src/app.py && git commit -qm "delete app"
+  local calls_before; calls_before="$(wc -l <"${STUB_CALLS}" | tr -d ' ')"
+
+  run --separate-stderr bash "${AUDIT}" --output-parent-dir "${OUT_PARENT}" --resume --json-only
+  [ "$status" -eq 0 ]
+  [ "$(wc -l <"${STUB_CALLS}" | tr -d ' ')" -eq "${calls_before}" ]
+  printf '%s\n' "${output}" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["review_action"]=="APPROVE" and not d["comments"]'
+}
+
+@test "audit: --resume drops findings when a file becomes untracked but still exists" {
+  _seg "src/app.py" CRITICAL "untracked finding"
+  bash "${AUDIT}" --output-parent-dir "${OUT_PARENT}" >/dev/null 2>&1
+  git rm -q --cached src/app.py && git commit -qm "stop tracking app"
+
+  run bash "${AUDIT}" --output-parent-dir "${OUT_PARENT}" --resume
+  [ "$status" -eq 0 ]
+  local dir; dir="$(_bundle)"
+  ! grep -q 'untracked finding' "${dir}/findings.json"
+  ! grep -q '"path": "src/app.py"' "${dir}/coverage.json"
+}
+
 @test "audit: --resume prefers current finding details for the same identity" {
   _seg "src/app.py" LOW "first"
   bash "${AUDIT}" --output-parent-dir "${OUT_PARENT}" src/app.py >/dev/null 2>&1
@@ -423,6 +521,24 @@ EOF
   ! grep -q "spacey finding" "${dir}/findings.json"
 }
 
+@test "audit: --resume path matching preserves leading spaces in filenames" {
+  printf 'print(\"spacey\")\n' >"src/ leadingspace.py"
+  git add "src/ leadingspace.py" && git commit -qm "leading space file"
+  _seg "src/ leadingspace.py" CRITICAL "leading-space finding"
+  bash "${AUDIT}" --output-parent-dir "${OUT_PARENT}" "src/ leadingspace.py" >/dev/null 2>&1
+  printf 'print(\"changed\")\n' >>"src/ leadingspace.py"
+  git add "src/ leadingspace.py" && git commit -qm "leading space change"
+  cat >"${STUB_RESPONSE_FILE}" <<'EOF'
+<!-- AI_REVIEW_JSON_BEGIN -->
+{"review_action":"APPROVE","summary":"clean","comments":[]}
+<!-- AI_REVIEW_JSON_END -->
+<<<AI_REVIEW_RESULT:AUDIT_CLEAN>>>
+EOF
+  bash "${AUDIT}" --output-parent-dir "${OUT_PARENT}" --resume "src/ leadingspace.py" >/dev/null 2>&1
+  local dir; dir="$(_bundle)"
+  ! grep -q "leading-space finding" "${dir}/findings.json"
+}
+
 @test "audit: a clean resumed segment does not downgrade the bundle to APPROVE" {
   _seg "src/app.py" CRITICAL "first"
   bash "${AUDIT}" --output-parent-dir "${OUT_PARENT}" src/ >/dev/null 2>&1
@@ -482,6 +598,28 @@ EOF
   [[ "$output" == *"already complete"* ]]
 }
 
+@test "audit: large resume scope does not pass file lists as an environment variable" {
+  local segment long_dir i
+  segment="$(printf '%0180d' 0)"
+  long_dir="src/${segment}/${segment}/${segment}"
+  mkdir -p "${long_dir}"
+  for i in {0001..2000}; do
+    printf 'x\n' >"${long_dir}/long-${i}.py"
+  done
+  git add src && git commit -qm "large scope"
+  local dir="${OUT_PARENT}/audit-repo-20260101-01"
+  mkdir -p "${dir}"
+  printf 'report\n' >"${dir}/report.md"
+  printf 'index\n' >"${dir}/_INDEX.md"
+  printf '{"review_action":"APPROVE","comments":[]}\n' >"${dir}/findings.json"
+  printf '{"audited_files":[]}\n' >"${dir}/coverage.json"
+
+  run bash "${AUDIT}" --output-parent-dir "${OUT_PARENT}" --resume --list-batches
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Batch plan"*"2004 file(s)"* ]]
+  [ ! -e "${STUB_CALLS}" ]
+}
+
 @test "audit: --resume with nothing left still writes --md-out from persisted findings" {
   local md="${BATS_TEST_TMPDIR}/resume-nothing-left.md"
   _seg "src/app.py" CRITICAL "first"
@@ -493,6 +631,29 @@ EOF
   grep -q "first" "${md}"
 }
 
+@test "audit: --resume with nothing left --md-out preserves persisted adjudicated narrative when present" {
+  local md="${BATS_TEST_TMPDIR}/resume-nothing-left-adjudicated.md"
+  local adj="${BATS_TEST_TMPDIR}/resume-adj-preserved.md"
+  _seg "src/app.py" HIGH "first"
+  cat >"${adj}" <<'EOF'
+## Adjudicated Report
+Nuanced adjudication context that should survive md-out.
+
+<!-- AI_REVIEW_JSON_BEGIN -->
+{"review_action":"COMMENT","summary":"adjudicated summary","comments":[{"path":"src/app.py","line":1,"side":"RIGHT","perspective":"security","severity":"HIGH","title":"first","description":"d","suggestion_kind":"reference","suggestion_language":"python","suggestion_body":"x"}]}
+<!-- AI_REVIEW_JSON_END -->
+<<<AI_REVIEW_RESULT:AUDIT_FINDINGS>>>
+EOF
+  AI_ADJUDICATION=independent STUB_ADJ_RESPONSE_FILE="${adj}" \
+    bash "${AUDIT}" --output-parent-dir "${OUT_PARENT}" src/app.py >/dev/null 2>&1
+
+  run bash "${AUDIT}" --output-parent-dir "${OUT_PARENT}" --resume src/app.py --md-out "${md}"
+  [ "$status" -eq 0 ]
+  [ -s "${md}" ]
+  grep -q "Nuanced adjudication context that should survive md-out." "${md}"
+  grep -q "Adjudicated Report" "${md}"
+}
+
 @test "audit: --resume --json-only emits existing findings when nothing is left" {
   _seg "src/app.py" CRITICAL "first"
   bash "${AUDIT}" --output-parent-dir "${OUT_PARENT}" src/app.py >/dev/null 2>&1
@@ -500,6 +661,30 @@ EOF
   run --separate-stderr bash "${AUDIT}" --output-parent-dir "${OUT_PARENT}" --resume src/app.py --json-only
   [ "$status" -eq 0 ]
   echo "$output" | python3 -c 'import json,sys; d=json.loads(sys.stdin.read()); assert d["review_action"]=="COMMENT"; assert any(c.get("title")=="first" for c in d["comments"])'
+}
+
+@test "audit: --resume with nothing left honors --json-only, --json-out, and --md-out together" {
+  local json_out="${BATS_TEST_TMPDIR}/resume-nothing-left.json"
+  local md_out="${BATS_TEST_TMPDIR}/resume-nothing-left.md"
+  _seg "src/app.py" CRITICAL "first"
+  bash "${AUDIT}" --output-parent-dir "${OUT_PARENT}" src/app.py >/dev/null 2>&1
+
+  run --separate-stderr bash "${AUDIT}" --output-parent-dir "${OUT_PARENT}" --resume src/app.py --json-only --json-out "${json_out}" --md-out "${md_out}"
+  [ "$status" -eq 0 ]
+  [ -s "${json_out}" ]
+  [ -s "${md_out}" ]
+  JSON_STDOUT="$output" python3 - "${json_out}" "${md_out}" <<'PY'
+import json, os, sys
+stdout_json = json.loads(os.environ["JSON_STDOUT"])
+file_json = json.load(open(sys.argv[1], encoding="utf-8"))
+assert stdout_json == file_json
+md = open(sys.argv[2], encoding="utf-8").read()
+summary = str(stdout_json.get("summary") or "")
+assert "Codebase Audit Report" in md
+assert any(c.get("title") == "first" for c in stdout_json.get("comments", []))
+assert "first" in md
+assert summary and summary in md
+PY
 }
 
 @test "audit: --resume --json-only merges prior findings with the current segment" {
@@ -530,8 +715,15 @@ EOF
   run --separate-stderr bash "${AUDIT}" --output-parent-dir "${OUT_PARENT}" --resume --json-only --md-out "${md}"
   [ "$status" -eq 0 ]
   [ -s "${md}" ]
-  grep -q "Codebase Audit Report" "${md}"
-  grep -q "first" "${md}"
+  JSON_STDOUT="$output" python3 - "${md}" <<'PY'
+import json, os, sys
+stdout_json = json.loads(os.environ["JSON_STDOUT"])
+md = open(sys.argv[1], encoding="utf-8").read()
+assert "Codebase Audit Report" in md
+assert "first" in md
+summary = str(stdout_json.get("summary") or "")
+assert summary and summary in md
+PY
 }
 
 @test "audit: --resume with no existing bundle starts a new one and says so" {
@@ -602,7 +794,7 @@ PY
   # You should be able to check your setup before cd-ing into a repo.
   cd "${BATS_TEST_TMPDIR}"
   mkdir -p elsewhere && cd elsewhere
-  run bash "${AUDIT}" --doctor
+  GIT_CEILING_DIRECTORIES="${BATS_TEST_TMPDIR}" run bash "${AUDIT}" --doctor
   [ "$status" -eq 0 ]
   [[ "$output" == *"not inside a git repository"* ]]
 }
@@ -806,6 +998,27 @@ PY
   [ ! -s "${STUB_CALLS}" ]
 }
 
+@test "audit: allocation re-checks output parent access after preflight" {
+  local parent="${BATS_TEST_TMPDIR}/perm-flip"
+  mkdir -p "${parent}"
+  local shim="${BATS_TEST_TMPDIR}/shim-bin"
+  mkdir -p "${shim}"
+  cat >"${shim}/claude" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+[[ -n "${STUB_CALLS:-}" ]] && printf 'claude\n' >> "${STUB_CALLS}"
+chmod 555 "${PARENT_TO_LOCK}"
+cat "${STUB_RESPONSE_FILE:?STUB_RESPONSE_FILE must be set}"
+EOF
+  chmod +x "${shim}/claude"
+
+  PARENT_TO_LOCK="${parent}" PATH="${shim}:${PATH}" run bash "${AUDIT}" --output-parent-dir "${parent}" terraform/
+  chmod 755 "${parent}"
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"readable, writable and searchable"* ]]
+  [ "$(find "${parent}" -maxdepth 1 -mindepth 1 -type d | wc -l | tr -d ' ')" -eq 0 ]
+}
+
 @test "audit: --output-parent-dir with no value does not swallow the next flag" {
   run bash "${AUDIT}" --output-parent-dir --dry-run
   [ "$status" -eq 2 ]
@@ -847,6 +1060,87 @@ PY
   bash "${AUDIT}" --output-parent-dir "${parent}" >/dev/null 2>&1
   [ "$(find "${parent}" -maxdepth 1 -mindepth 1 -type d | wc -l | tr -d ' ')" -eq 2 ]
   [ -d "${parent}/$(basename "$(git rev-parse --show-toplevel)")-$(date +%Y%m%d)-02" ]
+}
+
+@test "audit: new bundle finalization stays at run dir even if rmdir path races" {
+  local parent="${BATS_TEST_TMPDIR}/audits"
+  mkdir -p "${parent}"
+  local shim="${BATS_TEST_TMPDIR}/shim-rmdir"
+  mkdir -p "${shim}"
+  cat >"${shim}/rmdir" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+target="${@: -1}"
+/bin/rmdir "${target}"
+mkdir -p "${target}"
+touch "${target}/.intruder"
+EOF
+  chmod +x "${shim}/rmdir"
+
+  PATH="${shim}:${PATH}" run bash "${AUDIT}" --output-parent-dir "${parent}" terraform/
+  [ "$status" -eq 0 ]
+  local dir; dir="$(find "${parent}" -maxdepth 1 -mindepth 1 -type d)"
+  [ -f "${dir}/_INDEX.md" ]
+  [ -f "${dir}/findings.json" ]
+  [ -f "${dir}/report.md" ]
+  [ -f "${dir}/coverage.json" ]
+  run find "${dir}" -mindepth 2 -maxdepth 2 -name "_INDEX.md"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+}
+
+@test "audit: interruption before exchange keeps previous complete bundle" {
+  local parent="${BATS_TEST_TMPDIR}/audits"
+  mkdir -p "${parent}"
+  _seg "src/app.py" CRITICAL "first"
+  bash "${AUDIT}" --output-parent-dir "${parent}" src/app.py >/dev/null 2>&1
+  local run_dir; run_dir="$(find "${parent}" -maxdepth 1 -mindepth 1 -type d)"
+
+  printf 'print("changed")\n' >>src/app.py
+  git add src/app.py && git commit -qm "change app for resume finalize race"
+  _seg "src/app.py" HIGH "second"
+
+  AI_AUDIT_TEST_INTERRUPT_BEFORE_SWAP=1 \
+    run bash "${AUDIT}" --output-parent-dir "${parent}" --resume src/app.py
+  [ "$status" -ne 0 ]
+  [ -s "${run_dir}/_INDEX.md" ]
+  [ -s "${run_dir}/findings.json" ]
+  [ -s "${run_dir}/report.md" ]
+  [ -s "${run_dir}/coverage.json" ]
+  grep -q "first" "${run_dir}/findings.json"
+  ! grep -q "second" "${run_dir}/findings.json"
+  run bash "${AUDIT}" --output-parent-dir "${parent}" --resume src/app.py
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Staging bundle at"* ]]
+  grep -q "second" "${run_dir}/findings.json"
+}
+
+@test "audit: interruption after exchange leaves new complete bundle and resume skips it" {
+  local parent="${BATS_TEST_TMPDIR}/audits"
+  mkdir -p "${parent}"
+  _seg "src/app.py" CRITICAL "first"
+  bash "${AUDIT}" --output-parent-dir "${parent}" src/app.py >/dev/null 2>&1
+  local run_dir; run_dir="$(find "${parent}" -maxdepth 1 -mindepth 1 -type d)"
+
+  printf 'print("changed")\n' >>src/app.py
+  git add src/app.py && git commit -qm "change app for interrupted exchange"
+  _seg "src/app.py" HIGH "second"
+
+  AI_AUDIT_TEST_INTERRUPT_AFTER_SWAP=1 \
+    run bash "${AUDIT}" --output-parent-dir "${parent}" --resume src/app.py
+  [ "$status" -ne 0 ]
+  [ -s "${run_dir}/_INDEX.md" ]
+  [ -s "${run_dir}/findings.json" ]
+  [ -s "${run_dir}/report.md" ]
+  [ -s "${run_dir}/coverage.json" ]
+  grep -q "second" "${run_dir}/findings.json"
+  ! grep -q '"title": "first"' "${run_dir}/findings.json"
+  local calls_before; calls_before="$(wc -l <"${STUB_CALLS}")"
+  run bash "${AUDIT}" --output-parent-dir "${parent}" --resume src/app.py
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Staging bundle at"* ]]
+  [[ "$output" == *"Nothing left to audit"* ]]
+  [ "$(wc -l <"${STUB_CALLS}")" -eq "${calls_before}" ]
 }
 
 @test "audit: fan-out runs still persist a non-empty report narrative" {
@@ -1009,6 +1303,65 @@ EOF
   grep -q "Dismissed by adjudication" "${dir}/report.md"
 }
 
+@test "audit: narrative extraction does not re-anchor on trailing report notes headings" {
+  local parent="${BATS_TEST_TMPDIR}/audits"
+  mkdir -p "${parent}"
+  local adj="${BATS_TEST_TMPDIR}/adjudicated-report-notes-tail.txt"
+  cat >"${adj}" <<'EOF'
+preface text that should be dropped
+
+## Adjudicated Report
+Keep this posture text.
+
+## Findings
+- [HIGH] src/app.py:1 — Hardcoded key
+
+## Report notes
+trailing notes should not become the extraction anchor
+
+<!-- AI_REVIEW_JSON_BEGIN -->
+{"review_action":"COMMENT","summary":"adjudicated summary","comments":[{"path":"src/app.py","line":1,"side":"RIGHT","perspective":"security","severity":"HIGH","title":"Hardcoded key","description":"d","suggestion_kind":"reference","suggestion_language":"python","suggestion_body":"x"}]}
+<!-- AI_REVIEW_JSON_END -->
+<<<AI_REVIEW_RESULT:AUDIT_FINDINGS>>>
+EOF
+  AI_ADJUDICATION=independent STUB_ADJ_RESPONSE_FILE="${adj}" \
+    run bash "${AUDIT}" --output-parent-dir "${parent}"
+  [ "$status" -eq 0 ]
+  local dir; dir="$(find "${parent}" -maxdepth 1 -mindepth 1 -type d)"
+  grep -q "Keep this posture text." "${dir}/report.md"
+  grep -q "## Findings" "${dir}/report.md"
+  ! grep -q "preface text that should be dropped" "${dir}/report.md"
+}
+
+@test "audit: narrative extraction does not re-anchor on trailing report summary" {
+  local adj="${BATS_TEST_TMPDIR}/adjudicated-report-summary-tail.txt"
+  cat >"${adj}" <<'EOF'
+stale preface
+
+## Adjudicated Report
+Keep the final posture.
+
+## Findings
+- [HIGH] src/app.py:1 — Hardcoded key
+
+## Report summary
+One finding remains.
+
+<!-- AI_REVIEW_JSON_BEGIN -->
+{"review_action":"COMMENT","summary":"adjudicated summary","comments":[{"path":"src/app.py","line":1,"side":"RIGHT","perspective":"security","severity":"HIGH","title":"Hardcoded key","description":"d","suggestion_kind":"reference","suggestion_language":"python","suggestion_body":"x"}]}
+<!-- AI_REVIEW_JSON_END -->
+<<<AI_REVIEW_RESULT:AUDIT_FINDINGS>>>
+EOF
+  AI_ADJUDICATION=independent STUB_ADJ_RESPONSE_FILE="${adj}" \
+    run bash "${AUDIT}" --output-parent-dir "${OUT_PARENT}"
+  [ "$status" -eq 0 ]
+  local dir; dir="$(find "${OUT_PARENT}" -maxdepth 1 -mindepth 1 -type d)"
+  grep -q "Keep the final posture." "${dir}/report.md"
+  grep -q "## Findings" "${dir}/report.md"
+  grep -q "## Report summary" "${dir}/report.md"
+  ! grep -q "stale preface" "${dir}/report.md"
+}
+
 @test "audit: narrative extraction falls back to first top-level heading when no report heading exists" {
   local parent="${BATS_TEST_TMPDIR}/audits"
   mkdir -p "${parent}"
@@ -1034,6 +1387,35 @@ EOF
   grep -q "## Findings" "${dir}/report.md"
   grep -q "Dismissed by adjudication" "${dir}/report.md"
   ! grep -q "preface text that should be dropped" "${dir}/report.md"
+}
+
+@test "audit: narrative extraction skips stale preface headings before findings" {
+  local parent="${BATS_TEST_TMPDIR}/audits"
+  mkdir -p "${parent}"
+  local adj="${BATS_TEST_TMPDIR}/adjudicated-preface-heading.txt"
+  cat >"${adj}" <<'EOF'
+## Context from previous run
+stale context that should be dropped
+
+## Findings
+- [HIGH] src/app.py:1 — Hardcoded key
+
+## Dismissed by adjudication
+- [LOW] src/other.py:2 — informational
+
+<!-- AI_REVIEW_JSON_BEGIN -->
+{"review_action":"COMMENT","summary":"adjudicated summary","comments":[{"path":"src/app.py","line":1,"side":"RIGHT","perspective":"security","severity":"HIGH","title":"Hardcoded key","description":"d","suggestion_kind":"reference","suggestion_language":"python","suggestion_body":"x"}]}
+<!-- AI_REVIEW_JSON_END -->
+<<<AI_REVIEW_RESULT:AUDIT_FINDINGS>>>
+EOF
+  AI_ADJUDICATION=independent STUB_ADJ_RESPONSE_FILE="${adj}" \
+    run bash "${AUDIT}" --output-parent-dir "${parent}"
+  [ "$status" -eq 0 ]
+  local dir; dir="$(find "${parent}" -maxdepth 1 -mindepth 1 -type d)"
+  grep -q "## Findings" "${dir}/report.md"
+  grep -q "Dismissed by adjudication" "${dir}/report.md"
+  ! grep -q "Context from previous run" "${dir}/report.md"
+  ! grep -q "stale context that should be dropped" "${dir}/report.md"
 }
 
 @test "audit: narrative extraction prefers the final top-level report section" {

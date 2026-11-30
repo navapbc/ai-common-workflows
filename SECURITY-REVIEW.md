@@ -1,59 +1,45 @@
 # Security Review Summary (Priority 1)
 
-Date: 2026-11-23  
+Date: 2026-11-30  
 Scope: `engines/security-compliance-review/` Priority 1 files from `AUDIT-CATALOG.md`
 
-## Completed in this branch
+## Findings status on this branch
 
-- **A-011 fixed**: `pr_review::require_json` now rejects missing and malformed JSON for all markers.
-- Added regression tests in `tests/python/test_review_json_required.py` for:
-  - APPROVE without JSON (fails)
-  - COMMENT without JSON (fails)
-  - Malformed JSON block (fails)
-  - Valid APPROVE fixture (passes)
+- **Closed in this branch:** A-001, A-002, A-003, A-004, A-005, A-006, A-007, A-008, A-009, A-010, A-011, A-012, A-013, A-014, A-015, A-016, A-017, A-018, A-019, A-020, A-021.
+- **Open confirmed findings:** None.
+- **Provisional authority findings pending closure:** None.
 
-## Open confirmed findings
+## Completed fixes summary
 
-| ID | Severity | File | Lines | Summary |
-|---|---|---|---|---|
-| A-012 | High | `engines/security-compliance-review/harness/ai-security-compliance-review` | 649-674 | Marker/JSON/action mismatch can bypass or misreport adjudication. |
-| A-013 | High | `engines/security-compliance-review/harness/ai-security-compliance-review` | 695-704 | Independent adjudication can add/remove/escalate findings without guardrails. |
-| A-014 | High | `engines/security-compliance-review/harness/ai-security-compliance-audit` | 306-309 | Tracked symlink can include outside-repo file content in audit scope. |
-| A-015 | High | `engines/security-compliance-review/harness/ai-security-compliance-audit` | 398-406 | IaC detector misses advertised formats, skipping compliance checks. |
-| A-016 | High | `engines/security-compliance-review/harness/ai-security-compliance-audit` | 755-785 | `--resume` can skip new/changed files and report stale completion. |
-| A-017 | High | `engines/security-compliance-review/harness/ai-security-compliance-audit` | 438-445, 920-933 | Audit marker/action mismatch can pass contradictory responses. |
-| A-020 | High | `ai-security-compliance-review`; `ai-security-compliance-audit` | 277-284; 306,451-457 | Delimiter/newline filename handling can corrupt worker file scope. |
-| A-001 | Medium | `engines/security-compliance-review/skills/base/pr-review.md` | 33,241 | `--gate` docs conflict with actual HIGH/CRITICAL-only blocking behavior. |
-| A-002 | Medium | `engines/security-compliance-review/skills/base/pr-review.md` | 162,225 | Base-profile examples cite framework controls that require a loaded profile. |
-| A-003 | Medium | `engines/security-compliance-review/skills/base/pr-review.md` | 77-80 | PR-side IaC routing omits formats included by baseline. |
-| A-004 | Medium | `engines/security-compliance-review/skills/base/code-security.md` | 110-113 | MBI examples conflict with stated format rules. |
-| A-007 | Medium | `engines/security-compliance-review/skills/base/finding-adjudication.md` | 37-40 | Adjudication instructions assume PR diff in codebase-audit mode. |
-| A-018 | Medium | `engines/security-compliance-review/harness/ai-security-compliance-audit` | 868-901, 942-950, 995-1002 | Fan-out/adjudication narrative output can be missing or stale. |
-| A-019 | Medium | `engines/security-compliance-review/harness/ai-security-compliance-audit` | 732-742, 830-868, 954-960 | `--output-parent-dir` writability checked only after model invocation. |
-| A-021 | Medium | `engines/security-compliance-review/harness/ai-security-compliance-audit` | 324-340 | Skipped-file reasons are not persisted in coverage/index outputs. |
+- **Task 1 (A-012, A-013, A-017):**
+  - Enforced strict marker/JSON/action/cardinality contract handling across review and audit paths.
+  - Rejected invalid trailing/final marker patterns and contradictory marker/action tuples.
+  - Added adjudication guardrails preventing introduced findings and severity escalation.
+- **Task 2 (A-014, A-015, A-016, A-020, A-021):**
+  - Excluded tracked symlinks and delimiter-unsafe paths from audit scope with explicit skip reasons.
+  - Aligned IaC routing with shared detection logic.
+  - Replaced directory-level resume behavior with per-file fingerprint checks.
+  - Persisted skipped-file reasons in coverage/index artifacts.
+- **Task 3 (A-018, A-019, A-001, A-002, A-003, A-004, A-007):**
+  - Hardened audit output/report persistence and interruption-safe bundle finalization.
+  - Ensured output-parent validation happens before model calls.
+  - Updated documentation/prompts/examples to match current behavior and profile semantics.
+- **Task 4 (A-005, A-006, A-008, A-009, A-010):**
+  - Completed authority wording verification updates in base/profile guidance.
+  - Added focused regression coverage for authority and framework-neutral wording invariants.
 
-## Provisional findings (authority verification pending)
+## Final validation notes (Task 5)
 
-- **A-005, A-006, A-008, A-009, A-010** are unresolved pending authoritative standards/service documentation checks (tracked under EX-STD-001).
+- `shellcheck -x -P SCRIPTDIR engines/security-compliance-review/harness/ai-security-compliance-audit` → **pass**
+- `bats tests/bats/audit.bats` → **167/167 passed**
+- `bats tests/bats/e2e.bats -f 'single-call review rejects|fan-out review rejects|independent review adjudication cannot'` → **14/14 passed**
+- `pytest -q tests/python/test_task4_authority_wording.py tests/python/test_floor_is_framework_neutral.py` → **19 passed**
+- `PATH="<temp-venv>/bin:/opt/homebrew/bin:$PATH" /opt/homebrew/bin/bash tests/run.sh` → **pass** (`SUITE PASSED`)
+  - Full-suite pytest summary: **383 passed, 1 skipped**
+  - Full-suite Bats summary: **379/379 passed**
 
-## Follow-up action plan
+## Follow-up from final validation
 
-1. **High-risk correctness fixes first (A-012, A-013, A-017):**
-   - Add shared strict tuple validation for marker + `review_action` + findings cardinality.
-   - Add adjudication constraints to reject introduced/escalated findings without mapping to original items.
-2. **Scope and coverage hardening (A-014, A-015, A-016, A-020, A-021):**
-   - Enforce in-repo regular-file checks (no outside-target symlink ingestion).
-   - Move batch/path handling to NUL-safe records end-to-end.
-   - Replace directory-level `--resume` skipping with per-file identity/fingerprint checks.
-   - Persist skip reasons in report/index artifacts.
-3. **Output and contract clarity (A-018, A-019, A-001, A-002, A-003, A-004, A-007):**
-   - Persist final adjudicated narrative reliably.
-   - Validate output destination before any model call.
-   - Align docs/prompts/examples with actual behavior and profile rules.
-4. **Close provisional items (A-005, A-006, A-008, A-009, A-010):**
-   - Perform standards/API source verification and either confirm or retire each claim.
-
-## Verification run for this branch
-
-- `pytest -q -p no:cacheprovider tests/python/test_review_json_required.py` → **4 passed**
-- `bash tests/run.sh` partially completed (`pytest` 376 passed, 1 skipped), then stopped because `bats` is not installed in this environment.
+- Initial failure under stock local `python3` + Bash 3.2 was a toolchain mismatch, not a branch regression.
+- Full one-shot validation is now captured as green using a CI-compatible Python/Bash runtime.
+- Final whole-branch review findings on symlink ancestry, large resume scopes, deleted-file stale findings, and delimiter-bearing skip records were resolved in the final fix wave and re-reviewed clean.
