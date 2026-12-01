@@ -1676,7 +1676,8 @@ raise SystemExit(0 if before == after else 1)
 PY
       then
         local merged_summary
-        merged_summary="$(python3 - "${findings_file}" <<'PY'
+        merged_summary="$(
+          python3 - "${findings_file}" <<'PY'
 import json, sys
 try:
     summary = str(json.load(open(sys.argv[1], encoding="utf-8")).get("summary") or "").strip()
@@ -1685,7 +1686,7 @@ except Exception:
 if summary:
     print(summary)
 PY
-)"
+        )"
         if [[ -n "${bundle_output//[[:space:]]/}" ]]; then
           if [[ -n "${merged_summary//[[:space:]]/}" ]]; then
             bundle_output="${bundle_output}"$'\n\n---\n\n## Current merged findings status\n\n'"${merged_summary}"
@@ -1718,7 +1719,8 @@ PY
     audit::write_coverage "${run_dir}/coverage.json" "${files_nl}" "${skip_log}" "${coverage_file}" "${AI_AUDIT_COVERAGE_SNAPSHOT:-}"
 
     local files_in_bundle
-    files_in_bundle="$(python3 - "${coverage_file}" "${nfiles}" <<'PY'
+    files_in_bundle="$(
+      python3 - "${coverage_file}" "${nfiles}" <<'PY'
 import json, sys
 default = int(sys.argv[2])
 try:
@@ -1730,7 +1732,7 @@ rows = data.get("audited_files", []) if isinstance(data, dict) else []
 count = sum(1 for row in rows if isinstance(row, dict) and isinstance(row.get("path"), str) and row.get("path"))
 print(count)
 PY
-)"
+    )"
 
     # Every audited directory, so the index can say "audited and clean" rather
     # than leaving it ambiguous with "not audited".
@@ -1757,7 +1759,8 @@ if resume:
 print(json.dumps(sorted(dirs)))
 PY
     )"
-    skipped_json="$(python3 - "${coverage_file}" <<'PY'
+    skipped_json="$(
+      python3 - "${coverage_file}" <<'PY'
 import json, sys
 try:
     data = json.load(open(sys.argv[1], encoding="utf-8"))
@@ -1766,7 +1769,7 @@ except Exception:
 rows = data.get("skipped_files", []) if isinstance(data, dict) else []
 print(json.dumps(rows if isinstance(rows, list) else []))
 PY
-)"
+    )"
 
     python3 - "${meta_file}" "${dirs_json}" "${skipped_json}" <<META
 import json, sys

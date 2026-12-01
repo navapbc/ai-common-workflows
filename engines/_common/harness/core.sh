@@ -424,12 +424,12 @@ ai_review::diff_has_iac() {
         *.template.json | *.template.yaml | *.template.yml | \
         */Pulumi.yaml | Pulumi.yaml | */Pulumi.*.yaml | Pulumi.*.yaml | \
         */Chart.yaml | Chart.yaml | */values.yaml | values.yaml | \
-          */kustomization.yaml | kustomization.yaml | \
-          */cdk.json | cdk.json)
+        */kustomization.yaml | kustomization.yaml | \
+        */cdk.json | cdk.json)
         return 0
         ;;
       */app.py | app.py | */app.ts | app.ts)
-          # CDK app files count only when cdk.json is also changed in scope.
+        # CDK app files count only when cdk.json is also changed in scope.
         ;;
       *.yaml | *.yml)
         # Ansible, Helm, and common k8s/helm layout heuristics.
@@ -1161,28 +1161,31 @@ ai_review::build_adjudication_prompt() {
     findings_marker="AUDIT_FINDINGS"
     review_kind="codebase audit"
     if [[ -n "${AI_REVIEW_SCOPE_PATHS:-}" ]]; then
-      scope_listing="$(cat <<SCOPE
+      scope_listing="$(
+        cat <<SCOPE
 Scope files for this audit run:
 ${AI_REVIEW_SCOPE_PATHS}
 SCOPE
-)"
+      )"
     else
       scope_listing="Scope files for this audit run are the audited working-tree files selected for this run."
     fi
-    code_scope="$(cat <<'SCOPE'
+    code_scope="$(
+      cat <<'SCOPE'
 The code under review is a codebase-audit scope (not a PR diff).
 
 Inspect the current files under this scope:
 SCOPE
-)"
+    )"
     code_scope+=$'\n'"${scope_listing}"
   else
-    code_scope="$(cat <<SCOPE
+    code_scope="$(
+      cat <<SCOPE
 The code under review is the PR diff:
 
   git diff "${AI_REVIEW_AGAINST}" HEAD --unified=5
 SCOPE
-)"
+    )"
   fi
 
   cat <<PROMPT
