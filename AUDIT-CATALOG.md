@@ -72,7 +72,7 @@ Total in scope: **126 files** (138 tracked outside `jenkins-plugin/`, minus 12 e
 - [ ] CHANGELOG.md
 - [ ] docs/adding-workflows.md
 - [ ] docs/architecture.md
-- [X] docs/codebase-audit.md
+- [ ] docs/codebase-audit.md
 - [ ] docs/copilot-instructions.md
 - [ ] docs/copilot-review-setup.md
 - [ ] docs/github-action.md
@@ -109,7 +109,7 @@ Total in scope: **126 files** (138 tracked outside `jenkins-plugin/`, minus 12 e
 ### Bats
 
 - [ ] tests/bats/helpers.bash
-- [X] tests/bats/audit.bats
+- [ ] tests/bats/audit.bats
 - [ ] tests/bats/ci_shared.bats
 - [ ] tests/bats/core.bats
 - [ ] tests/bats/e2e.bats
@@ -133,7 +133,7 @@ Total in scope: **126 files** (138 tracked outside `jenkins-plugin/`, minus 12 e
 - [ ] tests/python/test_pin_hygiene.py
 - [ ] tests/python/test_profile_naming.py
 - [ ] tests/python/test_release_surface.py
-- [X] tests/python/test_review_json_required.py
+- [ ] tests/python/test_review_json_required.py
 - [ ] tests/python/test_secret_fixtures.py
 
 ### Fixtures (security review)
