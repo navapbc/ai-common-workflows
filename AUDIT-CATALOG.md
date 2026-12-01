@@ -22,21 +22,21 @@ Total in scope: **126 files** (138 tracked outside `jenkins-plugin/`, minus 12 e
 - [X] engines/_common/harness/core.sh
 - [ ] engines/_common/harness/fold_review_json.py
 - [ ] engines/_common/harness/gate_verdict.py
-- [ ] engines/_common/harness/write_audit_report.py
+- [X] engines/_common/harness/write_audit_report.py
 - [ ] engines/_common/scm/github.sh
 - [ ] engines/_common/scm/github_payload.py
 
 ### Review engine (`engines/security-compliance-review/`)
 
 - [ ] engines/security-compliance-review/README.md
-- [ ] engines/security-compliance-review/harness/ai-security-compliance-audit
-- [ ] engines/security-compliance-review/harness/ai-security-compliance-review
-- [ ] engines/security-compliance-review/skills/base/code-security.md
-- [ ] engines/security-compliance-review/skills/base/codebase-audit.md
-- [ ] engines/security-compliance-review/skills/base/finding-adjudication.md
-- [ ] engines/security-compliance-review/skills/base/iac-compliance.md
-- [ ] engines/security-compliance-review/skills/base/pr-review.md
-- [ ] engines/security-compliance-review/skills/profiles/cms-ars-5.1/iac-compliance.md
+- [X] engines/security-compliance-review/harness/ai-security-compliance-audit
+- [X] engines/security-compliance-review/harness/ai-security-compliance-review
+- [X] engines/security-compliance-review/skills/base/code-security.md
+- [X] engines/security-compliance-review/skills/base/codebase-audit.md
+- [X] engines/security-compliance-review/skills/base/finding-adjudication.md
+- [X] engines/security-compliance-review/skills/base/iac-compliance.md
+- [X] engines/security-compliance-review/skills/base/pr-review.md
+- [X] engines/security-compliance-review/skills/profiles/cms-ars-5.1/iac-compliance.md
 
 ## Priority 2 — GitHub Action front end
 
@@ -72,7 +72,7 @@ Total in scope: **126 files** (138 tracked outside `jenkins-plugin/`, minus 12 e
 - [ ] CHANGELOG.md
 - [ ] docs/adding-workflows.md
 - [ ] docs/architecture.md
-- [ ] docs/codebase-audit.md
+- [X] docs/codebase-audit.md
 - [ ] docs/copilot-instructions.md
 - [ ] docs/copilot-review-setup.md
 - [ ] docs/github-action.md
@@ -109,7 +109,7 @@ Total in scope: **126 files** (138 tracked outside `jenkins-plugin/`, minus 12 e
 ### Bats
 
 - [ ] tests/bats/helpers.bash
-- [ ] tests/bats/audit.bats
+- [X] tests/bats/audit.bats
 - [ ] tests/bats/ci_shared.bats
 - [ ] tests/bats/core.bats
 - [ ] tests/bats/e2e.bats
@@ -133,6 +133,7 @@ Total in scope: **126 files** (138 tracked outside `jenkins-plugin/`, minus 12 e
 - [ ] tests/python/test_pin_hygiene.py
 - [ ] tests/python/test_profile_naming.py
 - [ ] tests/python/test_release_surface.py
+- [X] tests/python/test_review_json_required.py
 - [ ] tests/python/test_secret_fixtures.py
 
 ### Fixtures (security review)
