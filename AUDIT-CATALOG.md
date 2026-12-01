@@ -28,7 +28,7 @@ Total in scope: **126 files** (138 tracked outside `jenkins-plugin/`, minus 12 e
 
 ### Review engine (`engines/security-compliance-review/`)
 
-- [ ] engines/security-compliance-review/README.md
+- [X] engines/security-compliance-review/README.md
 - [X] engines/security-compliance-review/harness/ai-security-compliance-audit
 - [X] engines/security-compliance-review/harness/ai-security-compliance-review
 - [X] engines/security-compliance-review/skills/base/code-security.md
