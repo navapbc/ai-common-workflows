@@ -34,6 +34,19 @@ The prompt names the files in scope. That list is authoritative:
 - **Nothing is written.** No edits, no new files, no commands that mutate the
   working tree. This runs on a developer's laptop against a live checkout.
 
+When the harness is running in **resume** mode, the scope list is already
+filtered by per-file content fingerprint:
+
+- unchanged files from earlier segments are omitted before your call,
+- new or changed files are re-audited,
+- and the harness merges this segment with prior findings after your response
+  (clearing stale findings only for files re-audited in this segment).
+
+Do not apply directory-level "already audited" shortcuts. Re-audit the files in
+your scope as they are now, and report the current findings for those files.
+Do not instruct directory-level report deletion/rewrite behavior; bundle
+history/index maintenance is handled by the harness.
+
 If a file in scope cannot be read (binary, permissions), note it in the report
 under what was not examined rather than silently skipping it.
 
@@ -123,7 +136,7 @@ Three artifacts, in this order.
 
 #### `infra/rds.tf`
 
-- 🟠 **HIGH** | **compliance** | SC-12/SC-28 — RDS without encryption at rest (line 12)
+- 🟠 **HIGH** | **compliance** | Data protection — RDS without encryption at rest (line 12)
   Set `storage_encrypted = true` and specify a `kms_key_id`.
 
 ---
