@@ -944,10 +944,10 @@ PY
 # Rewrites folded review JSON to audit-specific summary wording and markers.
 audit::normalize_findings_for_audit() {
   local findings_json="$1"
-  AUDIT_FINDINGS_JSON="${findings_json}" python3 - <<'PY'
+  python3 - 3< <(printf '%s' "${findings_json}") <<'PY'
 import json, os
 
-data = json.loads(os.environ.get("AUDIT_FINDINGS_JSON", "{}"))
+data = json.loads(os.fdopen(3, encoding="utf-8").read() or "{}")
 comments = data.get("comments")
 if not isinstance(comments, list):
     comments = []
@@ -978,10 +978,10 @@ PY
 # synthesized narrative from the parsed JSON.
 audit::narrative_from_ai_output() {
   local model_output="$1"
-  AI_REVIEW_RAW_OUTPUT="${model_output}" python3 - <<'PY'
+  python3 - 3< <(printf '%s' "${model_output}") <<'PY'
 import os, re
 
-text = os.environ.get("AI_REVIEW_RAW_OUTPUT", "")
+text = os.fdopen(3, encoding="utf-8", errors="replace").read()
 inside_json = False
 lines = []
 
@@ -1068,10 +1068,10 @@ PY
 # available (for example, fan-out mode where worker narratives stream to stderr).
 audit::render_narrative_from_json() {
   local findings_json="$1"
-  AUDIT_FINDINGS_JSON="${findings_json}" python3 - <<'PY'
+  python3 - 3< <(printf '%s' "${findings_json}") <<'PY'
 import json, os, re
 
-data = json.loads(os.environ.get("AUDIT_FINDINGS_JSON", "{}"))
+data = json.loads(os.fdopen(3, encoding="utf-8").read() or "{}")
 summary = str(data.get("summary") or "").strip()
 comments = data.get("comments") or []
 summary_lc = summary.lower()
@@ -1668,12 +1668,13 @@ print("\n".join(sorted(dirs)))')"
       ai_review::info "  merged with the findings already in the bundle"
     fi
     if ((RESUME == 1)); then
-      if ! python3 - "${segment_findings_file}" "${findings_file}" <<'PY'; then
+      if ! python3 - "${segment_findings_file}" "${findings_file}" <<'PY'
 import json, sys
 before = json.load(open(sys.argv[1], encoding="utf-8"))
 after = json.load(open(sys.argv[2], encoding="utf-8"))
 raise SystemExit(0 if before == after else 1)
 PY
+      then
         local merged_summary
         merged_summary="$(
           python3 - "${findings_file}" <<'PY'
