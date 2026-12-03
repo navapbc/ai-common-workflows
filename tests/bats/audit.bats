@@ -12,24 +12,30 @@ load 'helpers'
 
 AUDIT="${REPO_ROOT}/engines/security-compliance-review/harness/ai-security-compliance-audit"
 
+setup_file() {
+  local template="${BATS_FILE_TMPDIR}/audit-repo"
+  mkdir -p "${template}/src" "${template}/terraform" "${template}/vendor" || return
+  cd "${template}" || return
+  git init -q . || return
+  git config user.email t@example.com || return
+  git config user.name t || return
+  echo 'api_key = "AKIAIOSFODNN7EXAMPLE"' >src/app.py || return
+  echo 'resource "aws_db_instance" "x" {}' >terraform/rds.tf || return
+  echo 'helper' >src/util.py || return
+  echo 'third party' >vendor/lib.py || return
+  git add -A || return
+  git commit -qm init || return
+}
+
 setup() {
-  common_setup
+  common_setup || return
   unset CI # the audit warns under CI; most tests want the quiet path
   AUDIT_REPO="${BATS_TEST_TMPDIR}/audit-repo"
-  mkdir -p "${AUDIT_REPO}/src" "${AUDIT_REPO}/terraform" "${AUDIT_REPO}/vendor"
-  cd "${AUDIT_REPO}"
-  git init -q .
-  git config user.email t@example.com
-  git config user.name t
-  echo 'api_key = "AKIAIOSFODNN7EXAMPLE"' >src/app.py
-  echo 'resource "aws_db_instance" "x" {}' >terraform/rds.tf
-  echo 'helper' >src/util.py
-  echo 'third party' >vendor/lib.py
-  git add -A
-  git commit -qm init
+  cp -Rp "${BATS_FILE_TMPDIR}/audit-repo" "${AUDIT_REPO}" || return
+  cd "${AUDIT_REPO}" || return
   # Every real run now needs somewhere to write its bundle.
   OUT_PARENT="${BATS_TEST_TMPDIR}/audits"
-  mkdir -p "${OUT_PARENT}"
+  mkdir -p "${OUT_PARENT}" || return
   # bats is not a TTY, and the audit refuses to spend without confirmation
   # there. Set once here rather than on every invocation; the refusal itself is
   # tested explicitly below.
