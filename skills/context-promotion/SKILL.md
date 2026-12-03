@@ -35,7 +35,7 @@ Look hardest in four places:
 
 ## Decision records
 
-Propose a decision record only when the ticket made a decision that is hard to reverse, surprising to a later reader, and the result of a real trade-off. All three, or none is proposed. Use the repo's own format and folder for decision records.
+Propose a decision record only when the ticket made a decision that is hard to reverse, surprising to a later reader, and the result of a real trade-off. All three, or none is proposed. Use the repo's own format and folder for decision records. The header of the project context file names the folder. If it names none, say so in the proposal and ask the user where the record goes. Do not choose or create a folder yourself.
 
 ## Propose first
 
