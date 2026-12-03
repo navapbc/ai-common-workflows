@@ -112,8 +112,8 @@ Output (nothing is written into the audited repo):
                             instead of starting a new one: files already
                             covered with the same content fingerprint are
                             skipped, while new or changed files are re-audited.
-                            For picking a long audit back up after an
-                            interruption. Requires --output-parent-dir.
+                            Resumes only from the newest complete bundle in
+                            --output-parent-dir; if none exists, starts a new one.
   --output-parent-dir <dir> REQUIRED for a real run. An EXISTING directory to
                             write the report bundle into. A new subdirectory is
                             created per run, named <repo>-<YYYYMMDD>-<NN>, so
