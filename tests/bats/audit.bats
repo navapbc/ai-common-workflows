@@ -12,8 +12,8 @@ load 'helpers'
 
 AUDIT="${REPO_ROOT}/engines/security-compliance-review/harness/ai-security-compliance-audit"
 
-setup_file() {
-  local template="${BATS_FILE_TMPDIR}/audit-repo"
+setup_file() (
+  local template="${BATS_FILE_TMPDIR}/repo-template"
   mkdir -p "${template}/src" "${template}/terraform" "${template}/vendor" || return
   cd "${template}" || return
   git init -q . || return
@@ -25,13 +25,14 @@ setup_file() {
   echo 'third party' >vendor/lib.py || return
   git add -A || return
   git commit -qm init || return
-}
+)
 
 setup() {
   common_setup || return
   unset CI # the audit warns under CI; most tests want the quiet path
   AUDIT_REPO="${BATS_TEST_TMPDIR}/audit-repo"
-  cp -Rp "${BATS_FILE_TMPDIR}/audit-repo" "${AUDIT_REPO}" || return
+  mkdir "${AUDIT_REPO}" || return
+  cp -R "${BATS_FILE_TMPDIR}/repo-template/." "${AUDIT_REPO}" || return
   cd "${AUDIT_REPO}" || return
   # Every real run now needs somewhere to write its bundle.
   OUT_PARENT="${BATS_TEST_TMPDIR}/audits"
