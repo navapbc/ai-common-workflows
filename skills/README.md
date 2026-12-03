@@ -6,7 +6,7 @@ Agent skills a person runs in an interactive session. They are separate from the
 | Skill | What it does |
 |---|---|
 | [grounding-interview](grounding-interview/SKILL.md) | Interviews the person who knows a ticket's requirements and writes the grounding document that planning and testing agents read. |
-| [context-promotion](context-promotion/SKILL.md) | When a ticket is about to close, proposes what it taught the team for the repo's project context file. Proposes only; a person accepts or rejects each edit. |
+| [context-promotion](context-promotion/SKILL.md) | On a pull request, before it is merged, proposes what the ticket taught the team for the repo's project context file. The entries go on the same pull request, where the file's owner accepts or rejects each one. |
 
 Each skill is one folder with a `SKILL.md` and the files it links to. Neither depends on another skill.
 
