@@ -230,6 +230,8 @@ PY
   [[ "$output" == *"--profile base,cms-ars-5.1"* ]]
   [[ "$output" == *'default `base`'* ]]
   [[ "$output" == *'entry must be `base` (the shared floor) or `none`'* ]]
+  [[ "$output" == *"if none exists, starts a new one"* ]]
+  [[ "$output" != *"For picking a long audit back up after an"* ]]
   [[ "$output" != *"command not found"* ]]
   [[ "$output" != *"--profile cms-ars-5.1"* ]]
 }

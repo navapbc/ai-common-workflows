@@ -110,9 +110,17 @@ EOF
   done
 }
 
-@test "single-call review rejects model-emitted REQUEST_CHANGES" {
+@test "single-call review accepts model-emitted REQUEST_CHANGES with findings" {
   local response="${WORK}/response.txt"
   write_review_response "${response}" REQUEST_CHANGES REQUEST_CHANGES '[{"path":"src/app.py","line":3,"severity":"HIGH","title":"Secret"}]'
+  STUB_RESPONSE_FILE="${response}" run --separate-stderr bash "${ENGINE}" --against origin/main --json-only
+  [ "$status" -eq 0 ]
+  echo "$output" | python3 -c 'import json,sys; d=json.loads(sys.stdin.read()); assert d["review_action"]=="REQUEST_CHANGES"; assert len(d["comments"])==1'
+}
+
+@test "single-call review rejects REQUEST_CHANGES without findings" {
+  local response="${WORK}/response.txt"
+  write_review_response "${response}" REQUEST_CHANGES REQUEST_CHANGES '[]'
   STUB_RESPONSE_FILE="${response}" run bash "${ENGINE}" --against origin/main --json-only
   [ "$status" -eq 1 ]
   [[ "$output" == *"contract"* ]]

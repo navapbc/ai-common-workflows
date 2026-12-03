@@ -7,7 +7,11 @@ from collections import defaultdict
 
 SEVERITY_RANK = {"LOW": 1, "MEDIUM": 2, "HIGH": 3, "CRITICAL": 4}
 MARKER_ACTION = {
-    "review": {"APPROVE": "APPROVE", "COMMENT": "COMMENT"},
+    "review": {
+        "APPROVE": "APPROVE",
+        "COMMENT": "COMMENT",
+        "REQUEST_CHANGES": "REQUEST_CHANGES",
+    },
     "audit": {"AUDIT_CLEAN": "APPROVE", "AUDIT_FINDINGS": "COMMENT"},
 }
 
@@ -23,7 +27,7 @@ def validate_contract(review, kind, marker):
         raise ValueError("marker does not match review_action")
     if not isinstance(comments, list) or not all(isinstance(c, dict) for c in comments):
         raise ValueError("comments must be an array of findings")
-    if (action == "APPROVE" and comments) or (action == "COMMENT" and not comments):
+    if (action == "APPROVE" and comments) or (action != "APPROVE" and not comments):
         raise ValueError("review_action does not match findings cardinality")
 
 
