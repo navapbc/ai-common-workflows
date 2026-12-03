@@ -12,6 +12,8 @@ The sections of the grounding document are the agenda. Read them in [GROUNDING-D
 
 Read the ticket and its comments, the project context file if the repo has one (`PROJECT-CONTEXT.md` at the repo root, unless the agent instruction file names another), and any design doc the user names. Then read the code and tests the ticket touches. Do not ask for anything these already settle.
 
+If `.grounding-documents/grounding-<ticket key>.md` already exists at the repo root, an interview for this ticket was finished or paused earlier. Read it, show the user what it holds, and continue from it.
+
 For a high-risk change, read back each project context entry the change relies on and ask the user to confirm it is still true.
 
 ## Three kinds of question
@@ -52,12 +54,14 @@ Then stop and wait. After the answers, work out the next round from scratch: an 
 
 When an answer contradicts the repo or the project context file, say so and ask which is right before going on.
 
-If several rounds come back as bare agreement, say so once and offer to pause and save what is settled. If the user is short on time, cover only data, edge cases and high-risk areas, and say which sections were skipped.
+If several rounds come back as bare agreement, say so once and offer to pause and save what is settled to the file named under Finishing. If the user is short on time, cover only data, edge cases and high-risk areas, and say which sections were skipped.
 
 ## Finishing
 
 The interview is complete when every section of the grounding document has content the user gave, or the user has said there is nothing to record for it, and no question is left that you can ask. Show the open questions and wait for the user to confirm the interview is complete.
 
-Then write the grounding document from [GROUNDING-DOCUMENT.md](GROUNDING-DOCUMENT.md) to `grounding-<ticket key>.md` in the directory the user names, or the current directory if they name none, and report the path. It is kept on the ticket, not in the repo, so do not commit it.
+Then write the grounding document from [GROUNDING-DOCUMENT.md](GROUNDING-DOCUMENT.md) to `.grounding-documents/grounding-<ticket key>.md` at the repo root, unless the user names another place, and report the path. When you create the `.grounding-documents` folder, also create a `.gitignore` inside it that holds the single line `*`. Git then ignores the folder and everything in it, and no tracked file has to change.
+
+The grounding document is kept on the ticket, not in the repo. Never commit it, and remind the user to attach it to the ticket.
 
 If open questions belong to someone else, name who, so the user can send them on.

@@ -13,7 +13,7 @@ The sections, the entry format and the rules of the file are in [PROJECT-CONTEXT
 ## Read first
 
 1. The ticket and all its comments, including those written after work started. A correction from the reporter after a first fix is the richest source there is.
-2. The grounding document, if the ticket has one.
+2. The grounding document, if the ticket has one. Look for `.grounding-documents/grounding-<ticket key>.md` at the repo root, then in the ticket's attachments and comments. Git ignores that folder, so open the file by its path: a search that honors `.gitignore` will not find it.
 3. The merged change: the diff, the tests it added or changed, and the pull request description.
 4. The project context file, and the decision records for the area the change touches.
 
