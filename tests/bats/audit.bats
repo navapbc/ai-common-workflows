@@ -1629,6 +1629,18 @@ EOF
   [ "$status" -eq 1 ]
 }
 
+@test "audit: malformed first-pass JSON fails rather than reporting clean" {
+  cat >"${STUB_RESPONSE_FILE}" <<'EOF'
+<!-- AI_REVIEW_JSON_BEGIN -->
+{"review_action":"COMMENT","summary":"s","comments":[{"path":"src/app.py","line":1,]}
+<!-- AI_REVIEW_JSON_END -->
+<<<AI_REVIEW_RESULT:AUDIT_FINDINGS>>>
+EOF
+  run bash "${AUDIT}" --json-only
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"parseable findings JSON block in the AI response, or it violated the output contract"* ]]
+}
+
 @test "audit: rejects a marker that contradicts the JSON action" {
   write_audit_response "${STUB_RESPONSE_FILE}" AUDIT_CLEAN COMMENT '[{"path":"src/app.py","line":1,"severity":"HIGH","title":"Secret"}]'
   run bash "${AUDIT}" --json-only
@@ -1781,6 +1793,28 @@ EOF
   AI_ADJUDICATION=independent run bash "${AUDIT}" --dry-run --no-adjudicate
   [[ "$output" == *"Adjudication:   off"* ]]
   [[ "$output" != *"+ 1 adjudication"* ]]
+}
+
+@test "audit: independent adjudication accepts a safe clean revision and updates action" {
+  local adj="${BATS_TEST_TMPDIR}/adjudicated-clean.txt"
+  write_audit_response "${adj}" AUDIT_CLEAN APPROVE '[]'
+  STUB_ADJ_RESPONSE_FILE="${adj}" AI_ADJUDICATION=independent \
+    run --separate-stderr bash "${AUDIT}" --json-only
+  [ "$status" -eq 0 ]
+  [[ "$stderr" != *"keeping the first-pass findings"* ]]
+  echo "$output" | python3 -c 'import json,sys; d=json.loads(sys.stdin.read()); assert d["review_action"]=="APPROVE" and d["comments"]==[]'
+}
+
+@test "audit: independent adjudication keeps first-pass findings on invalid revision" {
+  local adj="${BATS_TEST_TMPDIR}/adjudicated-invalid.txt"
+  cat >"${adj}" <<'EOF'
+<<<AI_REVIEW_RESULT:AUDIT_FINDINGS>>>
+EOF
+  STUB_ADJ_RESPONSE_FILE="${adj}" AI_ADJUDICATION=independent \
+    run --separate-stderr bash "${AUDIT}" --json-only
+  [ "$status" -eq 0 ]
+  [[ "$stderr" == *"keeping the first-pass findings"* ]]
+  echo "$output" | python3 -c 'import json,sys; d=json.loads(sys.stdin.read()); assert d["review_action"]=="COMMENT"; assert len(d["comments"])==1 and d["comments"][0]["title"]=="Hardcoded key"'
 }
 
 @test "audit: independent adjudication cannot introduce a new finding" {
