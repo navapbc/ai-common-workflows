@@ -4,7 +4,7 @@ description: Proposes edits to a repo's project context file, and a decision rec
 disable-model-invocation: true
 ---
 
-Before a pull request is merged, find what its ticket taught the team that will outlast it, and propose it for the **project context file**: the one short file of facts about this project's domain and data that every later interview and every testing agent reads. The entries go on the same pull request, where the file's owner reviews them with the change.
+Before a pull request is merged, find what its ticket taught the team that will outlast it, and propose it for the **project context file**: the one short file of facts about this project's domain and data that every later interview and every testing agent reads. The entries go on the same pull request, where they are reviewed with the change.
 
 Most pull requests teach nothing lasting. "Nothing to promote" is the usual result and a correct one. Every entry is read on every later ticket, so an entry that restates the code or records a passing detail costs more than it gives.
 
@@ -57,10 +57,10 @@ Then stop and wait for the user to say which proposals go on the pull request.
 ## Put the result on the pull request
 
 1. Apply the proposals the user kept to the project context file on the pull request's branch. They are reviewed and merged with the change. Do not open a separate pull request for them.
-2. Write a "Context promotion" section for the pull request description. It gives the result, which is either "Nothing to promote" or each entry with its evidence. Then it lists any questions for the owner, and what was left out. Add the section to the description if the pull request is open and you can edit it. Otherwise give the text to the user.
+2. Write a "Context promotion" section for the pull request description. It gives the result, which is either "Nothing to promote" or each entry with its evidence. Then it lists any questions for the reviewers, and what was left out. Add the section to the description if the pull request is open and you can edit it. Otherwise give the text to the user.
 
 That section is the record that this skill ran. A reviewer who finds a pull request without one asks for it.
 
-The owner of the project context file accepts or rejects each entry in review. Remove a rejected entry from the branch before the merge.
+Each entry is accepted or rejected in the pull request's review. Remove a rejected entry from the branch before the merge.
 
 A correction that arrives after the merge is promoted on the pull request that fixes it.
