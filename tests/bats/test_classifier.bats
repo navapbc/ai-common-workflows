@@ -5,6 +5,26 @@
 
 bats_require_minimum_version 1.5.0
 
+setup_file() {
+  local classifier_template_repo="${BATS_FILE_TMPDIR}/repo-template"
+  mkdir -p "${classifier_template_repo}" || return 1
+  (
+    cd "${classifier_template_repo}" || exit 1
+    git init -qb main || exit 1
+    git config user.email t@t || exit 1
+    git config user.name t || exit 1
+    mkdir -p src || exit 1
+    echo "print('hi')" > src/app.py || exit 1
+    printf 'def test_reads_api_key():\n    pass\n' > src/app_test.py || exit 1
+    git add -A && git commit -qm base || exit 1
+    git update-ref refs/remotes/origin/main main || exit 1
+    git checkout -qb feature || exit 1
+    printf 'import os\napi_key = os.environ["K"]\nprint(api_key)\n' > src/app.py || exit 1
+    printf 'def test_reads_api_key():\n    assert False\n' > src/app_test.py || exit 1
+    git add -A && git commit -qm change || exit 1
+  ) || return 1
+}
+
 setup() {
   REPO_ROOT="$(cd "${BATS_TEST_DIRNAME}/../.." && pwd)"
   ENGINE="${REPO_ROOT}/engines/test-classifier/harness/ai-test-classifier"
@@ -16,24 +36,11 @@ setup() {
   unset GITHUB_TOKEN GH_TOKEN AI_REVIEW_PROVIDER AI_REVIEW_MODEL \
     AWS_REGION AWS_DEFAULT_REGION METRICSAI_WEBHOOK_URL METRICSAI_WEBHOOK_KEY || true
 
-  WORK="$(mktemp -d)"
-  cd "${WORK}"
-  git init -qb main
-  git config user.email t@t
-  git config user.name t
-  mkdir -p src
-  echo "print('hi')" > src/app.py
-  printf 'def test_reads_api_key():\n    pass\n' > src/app_test.py
-  git add -A && git commit -qm base
-  git update-ref refs/remotes/origin/main main
-  git checkout -qb feature
-  printf 'import os\napi_key = os.environ["K"]\nprint(api_key)\n' > src/app.py
-  printf 'def test_reads_api_key():\n    assert False\n' > src/app_test.py
-  git add -A && git commit -qm change
-}
-
-teardown() {
-  rm -rf "${WORK}"
+  WORK="${BATS_TEST_TMPDIR}/repo"
+  CLASSIFIER_TEMPLATE_REPO="${BATS_FILE_TMPDIR}/repo-template"
+  mkdir -p "${WORK}" || return 1
+  cp -R "${CLASSIFIER_TEMPLATE_REPO}/." "${WORK}" || return 1
+  cd "${WORK}" || return 1
 }
 
 @test "classifier: CLASSIFIED fixture prints report and exits 0 (advisory)" {
