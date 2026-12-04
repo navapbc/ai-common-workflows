@@ -22,7 +22,7 @@ The sections, the entry format and the rules of the file are in [PROJECT-CONTEXT
 A fact is proposed only when all four hold.
 
 - **It outlasts the ticket.** It will still be true, and still matter, when this change is forgotten.
-- **Code and tests cannot show it.** What a partner or upstream system really sends and expects. How much traffic arrives. A case that is ruled out, and why. What a word means to the people who use it. Where a mistake costs the most. What the code does is already in the code.
+- **The repo does not already show it.** Before you propose a fact, search the repo for it as it stands on the pull request's branch: the code and its comments, the tests, the settings and the docs. A fact that is stated or encoded there is not proposed, even when it is about a partner or an upstream system. List it as left out, with the file that shows it. What usually remains is what a repo rarely holds: how much traffic arrives, a case that is ruled out and why, what a word means to the people who use it, where a mistake costs the most, and what a partner really sends where no file says so.
 - **A person confirmed it.** The grounding document marks it as told, or a person said it on the ticket or the pull request. Give that person's role and the date in the entry, not their name: the file is kept in the repo. A fact that only you inferred is not proposed. List it as a question for the reviewer.
 - **It would change a future test or design choice.**
 

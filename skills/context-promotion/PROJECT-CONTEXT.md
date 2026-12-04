@@ -1,6 +1,6 @@
 # Project context file
 
-One short file per project, version controlled, named `PROJECT-CONTEXT.md` at the repo root unless the team chooses another place. It holds facts about the project's domain and data that outlast a ticket and that code and tests cannot show. The next interview does not ask for them again, and the next testing agent does not write tests for cases they rule out.
+One short file per project, version controlled, named `PROJECT-CONTEXT.md` at the repo root unless the team chooses another place. It holds facts about the project's domain and data that outlast a ticket and that the repo does not already show. The next interview does not ask for them again, and the next testing agent does not write tests for cases they rule out.
 
 ## Template
 
