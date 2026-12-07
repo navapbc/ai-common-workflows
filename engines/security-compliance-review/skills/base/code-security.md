@@ -107,10 +107,10 @@ treat them with the same severity as SSNs):**
   - Positions 4, 7, 10, 11: `\d`
   - Compact form regex (no separators):
     `\b[1-9][AC-HJ-KM-NP-RT-Y][0-9AC-HJ-KM-NP-RT-Y]\d[AC-HJ-KM-NP-RT-Y][0-9AC-HJ-KM-NP-RT-Y]\d[AC-HJ-KM-NP-RT-Y]{2}\d{2}\b`
-  - Hyphenated forms (`1S0-A0-AA0-AA00`, `1S0A-A0AA-0AA00`, etc.) appear in
+  - Hyphenated forms (`1A00-A00-AA00`, `1EG4-TE5-MK73`, etc.) appear in
     display contexts — strip non-alphanumerics before matching, then apply
     the compact regex above.
-  - Examples (synthetic, illustrative only): `1S00A00AA00`, `1EG4-TE5-MK73`.
+  - Examples (synthetic, illustrative only): `1A00A00AA00`, `1EG4TE5MK73`.
 - **HICN — Health Insurance Claim Number** (legacy, pre-2018; still present
   in archived data, claims history, and crosswalk tables). Format is an
   SSN (9 digits) plus a 1- or 2-character Beneficiary Identification Code
@@ -129,10 +129,11 @@ treat them with the same severity as SSNs):**
     co-located CCN/NPI/provider fields) indicates CMS provider identity.
 - **NPI — National Provider Identifier** (HHS-issued, not strictly CMS, but
   always co-located with CMS data and required by HIPAA transactions).
-  10 digits with a Luhn check digit. Regex: `\b\d{10}\b` with Luhn
-  validation to suppress false positives. Treat as PHI when paired with
-  patient or claim context; treat as low-sensitivity public data when
-  appearing standalone in a provider-directory context (NPIs are
+  NPIs have 10 digits, including a check digit. Use `\b\d{10}\b` as an
+  initial detector. Use the CMS-specific validation algorithm; do not suppress
+  contextual matches using generic 10-digit Luhn alone. Treat as PHI when
+  paired with patient or claim context; treat as low-sensitivity public data
+  when appearing standalone in a provider-directory context (NPIs are
   publishable per the NPPES public file).
 
 - Note: flag even if values appear in test data — real PHI must never exist
@@ -261,10 +262,16 @@ if the diff contains only CSS). Be explicit about what was skipped and why.
 **A02 — Cryptographic Failures**
 - Use of deprecated / prohibited algorithms (MD5, SHA-1, DES, 3DES, RC4,
   Blowfish, ECB mode, CBC without MAC)
-- Use of non-FIPS-approved primitives in federal / FedRAMP / FISMA / HIPAA
-  contexts: `bcrypt`, `scrypt`, `argon2`, BLAKE2/BLAKE3, ChaCha20-Poly1305.
-  For password hashing, require PBKDF2 with HMAC-SHA-256 or stronger (NIST
-  SP 800-132). For AEAD, require AES-GCM or AES-CCM (NIST SP 800-38D/C).
+- Use of non-FIPS-approved primitives where federal, FedRAMP, FISMA,
+  contractual, or system requirements mandate FIPS-validated modules and
+  approved algorithms: `bcrypt`, `scrypt`, `argon2`, BLAKE2/BLAKE3,
+  ChaCha20-Poly1305. In those contexts, when deriving storage-encryption keys
+  from passwords, require PBKDF2 with HMAC-SHA-256 or stronger (NIST SP
+  800-132); this is not a blanket PBKDF2 mandate for every authentication
+  architecture. For AEAD in those contexts, require AES-GCM or AES-CCM (NIST
+  SP 800-38D/C). For HIPAA-only deployments, assess reasonable and
+  appropriate safeguards; do not assert HIPAA universally mandates PBKDF2 or
+  FIPS.
 - Hardcoded IVs, nonces, or salts; reuse of GCM nonces with the same key
 - Sensitive data transmitted over HTTP (not HTTPS), or TLS < 1.2 permitted
   (NIST SP 800-52 Rev 2 requires TLS 1.2 / 1.3)

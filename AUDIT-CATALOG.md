@@ -28,15 +28,15 @@ Total in scope: **126 files** (138 tracked outside `jenkins-plugin/`, minus 12 e
 
 ### Review engine (`engines/security-compliance-review/`)
 
-- [ ] engines/security-compliance-review/README.md
-- [ ] engines/security-compliance-review/harness/ai-security-compliance-audit
-- [ ] engines/security-compliance-review/harness/ai-security-compliance-review
-- [ ] engines/security-compliance-review/skills/base/code-security.md
-- [ ] engines/security-compliance-review/skills/base/codebase-audit.md
-- [ ] engines/security-compliance-review/skills/base/finding-adjudication.md
-- [ ] engines/security-compliance-review/skills/base/iac-compliance.md
-- [ ] engines/security-compliance-review/skills/base/pr-review.md
-- [ ] engines/security-compliance-review/skills/profiles/cms-ars-5.1/iac-compliance.md
+- [X] engines/security-compliance-review/README.md
+- [X] engines/security-compliance-review/harness/ai-security-compliance-audit
+- [X] engines/security-compliance-review/harness/ai-security-compliance-review
+- [X] engines/security-compliance-review/skills/base/code-security.md
+- [X] engines/security-compliance-review/skills/base/codebase-audit.md
+- [X] engines/security-compliance-review/skills/base/finding-adjudication.md
+- [X] engines/security-compliance-review/skills/base/iac-compliance.md
+- [X] engines/security-compliance-review/skills/base/pr-review.md
+- [X] engines/security-compliance-review/skills/profiles/cms-ars-5.1/iac-compliance.md
 
 ## Priority 2 — GitHub Action front end
 
@@ -133,6 +133,7 @@ Total in scope: **126 files** (138 tracked outside `jenkins-plugin/`, minus 12 e
 - [ ] tests/python/test_pin_hygiene.py
 - [ ] tests/python/test_profile_naming.py
 - [ ] tests/python/test_release_surface.py
+- [ ] tests/python/test_review_json_required.py
 - [ ] tests/python/test_secret_fixtures.py
 
 ### Fixtures (security review)

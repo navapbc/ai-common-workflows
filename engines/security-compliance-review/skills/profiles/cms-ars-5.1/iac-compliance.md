@@ -109,13 +109,18 @@ much as to APIs: a log sink that records full request bodies on a
 PHI-handling service is a HIPAA control failure even if no individual
 developer "wrote" the leak. Flag the following:
 
-- **API Gateway / ALB / NLB / CloudFront access logging** enabled on a
-  route that exposes identifiers in the path or query string (`/api/
-  beneficiary/{mbi}/claims`, `?ssn=...`, `?mbi=...`). Access logs capture
-  the full request URI by default. Required mitigations: opaque IDs in
-  URLs (preferred); or `access_log_settings` / `logging_config` configured
-  to redact / omit the path component; or move the access-log destination
-  to a stricter sink (see below). **NIST AC-23, AU-11.**
+- **API Gateway / ALB / CloudFront access logging** enabled on a route that
+  exposes identifiers in the path or query string (`/api/
+  beneficiary/{mbi}/claims`, `?ssn=...`, `?mbi=...`). Evaluate configured log
+  fields by service: ALB request lines can include URIs; CloudFront logs can
+  include path and query fields; API Gateway access-log content depends on the
+  configured format. NLB access logs describe TLS connections, not HTTP request
+  URIs; do not treat NLB access logging alone as URI/query capture evidence.
+  Required mitigations: avoid identifier-bearing URLs (preferred); apply
+  `access_log_settings` / `logging_config` to redact or omit path/query content
+  where supported; and move access-log destinations to stricter sinks as
+  needed. Sink hardening is additive; it does not replace avoiding identifier-
+  bearing URLs where URI/query logging exists. **NIST AC-23, AU-11.**
 - **API Gateway stage logging at `INFO` / `DEBUG`** (`data_trace_enabled
   = true`, `logging_level = "INFO"` and above) on PHI-handling APIs — the
   full request and response payload is written to CloudWatch Logs. Allow
@@ -140,18 +145,22 @@ developer "wrote" the leak. Flag the following:
   may include MBI hashes; flow logs leak source/dest pairs useful for
   re-identification). **NIST AU-9, AC-23.**
 - **CloudTrail data events** enabled on S3 buckets / DynamoDB tables /
-  Lambda functions that hold PHI without scoping `data_resource` to
-  exclude object-key / partition-key fields that carry identifiers.
-  CloudTrail records the resource ARN, which for S3 includes the object
-  key. **NIST AU-9, HIPAA § 164.312(b).**
+  Lambda functions that hold PHI without event-level scoping and sink
+  protections. CloudTrail selectors include or exclude events, not
+  individual fields within retained events. Avoid sensitive identifiers in
+  object and database keys; protect the audit sink; and use appropriately
+  controlled redacted derivatives without weakening required audit
+  coverage. **NIST AU-9, HIPAA § 164.312(b).**
 - **APM / observability provisioning** (Datadog, New Relic, X-Ray,
   OpenTelemetry collectors) configured with sampling that captures full
   span attributes / request headers on PHI-handling services. Flag the
   IaC resource that wires up the agent without an attribute filter or
   scrubber. **NIST SI-11, AC-23.**
-- **Audit-log retention shorter than HIPAA's 6-year requirement**
-  (§ 164.316(b)(2)(i)) on log groups / S3 buckets storing access-audit
-  records for ePHI systems. **NIST AU-11, HIPAA § 164.316(b).**
+- **Audit-log retention shorter than applicable CMS, contractual,
+  organizational, or regulatory requirements** on log groups / S3 buckets
+  storing access-audit records for ePHI systems. For HIPAA, the six-year
+  rule applies to documentation required by § 164.316(b)(1), not
+  automatically to every access log. **NIST AU-11, HIPAA § 164.316(b).**
 - **Co-mingled application logs and audit logs** — a single CloudWatch
   log group receiving both application output and § 164.312(b) audit
   events. The audit stream needs stricter retention, access control, and
@@ -177,7 +186,7 @@ additions:
 |---|---|
 | **Critical** | Unencrypted PHI/PII datastores; PHI identifiers captured in access logs with no redaction |
 | **High** | No MFA on IAM users/console access; CMS/HIPAA log-content violations (§ 164.312(b), § 164.502(b)) |
-| **Medium** | Missing VPC endpoints (SC-7); WAF absent on public endpoints (SC-5); Inspector/GuardDuty/Config/Security Hub absent (RA-5); audit-log retention shorter than HIPAA's 6-year requirement |
+| **Medium** | Missing VPC endpoints (SC-7); WAF absent on public endpoints (SC-5); Inspector/GuardDuty/Config/Security Hub absent (RA-5); audit-log retention shorter than applicable requirements (including HIPAA § 164.316 documentation retention where applicable) |
 | **Low** | Pipeline source-integrity checks absent (SI-7 addendum) |
 | **Informational** | (Do not report) |
 
