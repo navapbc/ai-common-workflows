@@ -103,7 +103,7 @@ bash <engines>/security-compliance-review/harness/ai-security-compliance-audit [
 | `--list-files` | Print the files in scope; no AI call |
 | `--list-batches` / `--dry-run` | Print the plan and expected call count; no AI call |
 | `--doctor` | Check bash, git, python3, the AI CLI, credentials, endpoint, profile and output directory; report what is missing. No AI call, no git repo needed. Exit 1 when not ready |
-| `--resume` | Continue the newest existing bundle for this repo: directories with a report are skipped, their findings carried into the regenerated index. Requires `--output-parent-dir` |
+| `--resume` | Continue the newest complete bundle for this repo: unchanged files are skipped by content fingerprint, changed files are re-audited, and stale findings for deleted or untracked files are removed. Requires `--output-parent-dir`; if no complete bundle exists, a new one starts. |
 | `--yes` / `-y` | Skip the token-cost confirmation (also `AI_AUDIT_ASSUME_YES=1`). Required when stdin is not a TTY |
 | `--output-parent-dir <dir>` | **Required** for a real run. An existing directory; a `<repo>-<YYYYMMDD>-<NN>` bundle is created inside it per run. Not required by `--dry-run` / `--list-files` / `--list-batches` / `--json-only` |
 | `--json-out <file>` / `--md-out <file>` | Also write artifacts to paths you name |
@@ -112,6 +112,8 @@ bash <engines>/security-compliance-review/harness/ai-security-compliance-audit [
 
 Scope comes from `git ls-files`, so untracked and gitignored files are never
 audited; binaries and oversized files are skipped with a printed reason.
+Tracked symlinks, files under symlinked directories, and paths with newline,
+tab, or `|` characters are skipped and recorded with explicit reasons.
 `--gate`, `--post-comments`, `--against` and the other PR-scoped flags are
 rejected with a pointer to the review entrypoint.
 

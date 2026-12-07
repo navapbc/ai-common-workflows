@@ -390,37 +390,37 @@ depends on `--jobs` is one you cannot compare against last week's.
 
 ### Picking a long audit back up
 
-A large repo takes a while, and an interrupted run leaves a partial bundle.
-`--resume` continues the newest bundle for this repo instead of starting a new
-one:
+A large repo takes a while. `--resume` continues the newest complete bundle
+for this repo instead of starting a new one:
 
 ```bash
 audit --output-parent-dir ~/audits --resume
 ```
 
-Directories that already have a report are skipped, and their findings are
-carried into the regenerated `_INDEX.md` — so resuming never discards the
-segment it was meant to preserve. The narrative is appended under a
-`## Resumed segment` divider rather than replaced.
+Files previously covered with the same content fingerprint are skipped; new
+or changed files are re-audited. Prior findings for unchanged files are
+carried into the regenerated `_INDEX.md`, while stale findings for re-audited
+files are replaced. Findings for files deleted or no longer tracked are
+removed on resume, even when no model call is needed. The narrative is appended
+under a `## Resumed segment` divider when the bundle changes.
 
 ```
 [security-compliance-audit] Resuming /home/you/audits/my-repo-20260917-01
-[security-compliance-audit]   380 file(s) already covered by an existing report; 32 remaining.
+[security-compliance-audit]   380 file(s) unchanged since the previous segment; 32 remaining.
 ```
 
-Resume works at **directory** granularity, matching the shape of the reports.
-It deliberately does not work per batch: packing coalesces directories into at
-most `--jobs` bins, so "already done" would mean something different at
-`--jobs 4` than at `--jobs 8`.
+If nothing has changed, it says so and leaves the bundle alone. If there is no
+complete bundle (including after a first run interrupted before finalizing its
+coverage), it starts a fresh one and tells you. Changed files need no manual
+report deletion: they are automatically re-audited on resume.
 
-If nothing is left, it says so and leaves the bundle alone. If there is no
-existing bundle, it starts a fresh one and tells you. To re-audit a directory
-you have since fixed, delete its doc and resume:
-
-```bash
-rm ~/audits/my-repo-20260917-01/src__api.md
-audit --output-parent-dir ~/audits --resume
-```
+On macOS and Linux, a resumed bundle is prepared separately, then exchanged
+with the old bundle in one filesystem operation. An interruption leaves
+either complete generation at the canonical path, never a partial mix. A
+hidden `.my-repo-...staging.*` directory may remain after a hard kill. The
+next `--resume` warns about it; once no audit is running, inspect/remove that
+staging directory. On filesystems without atomic directory exchange, resume
+finalization fails without replacing the existing bundle.
 
 ### Other output options
 
@@ -478,8 +478,10 @@ audit --max-file-bytes 100000                      # skip big generated files
 audit --jobs 8                                     # more parallelism
 ```
 
-Already skipped for you: untracked files, anything in `.gitignore`, binaries,
-and files over 256 KB. Each skip is printed so you know what wasn't examined.
+Already skipped for you: untracked files, anything in `.gitignore`, symlinks
+(including symlinked parent directories), binary files, files over 256 KB, and
+tracked paths containing tab, newline, or `|` (reserved batch delimiters).
+Skipped tracked paths are recorded in the bundle's `coverage.json` and index.
 
 ## Things worth knowing
 
