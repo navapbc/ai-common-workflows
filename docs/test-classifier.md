@@ -62,11 +62,14 @@ consequences:
 - **The AI phase holds no SCM token** (same phase split as the review engine),
   so the executed code and the prompt-exposed diff can't reach a repo-write
   credential. See [architecture.md](architecture.md).
-- **Do not run OBSERVED mode on PRs from untrusted forks.** Trigger on
-  `pull_request` (never `pull_request_target`), and for public repos either
-  rely on GitHub's first-time-contributor approval gate or set
-  `run-suite: false` for a read-only `INFERRED` pass that predicts failures
-  from the diff without executing anything.
+- **Untrusted fork PRs never run.** On the `pull_request` event the action
+  skips a fork PR with a notice, the same guard the review action uses:
+  GitHub withholds secrets and issues a read-only token there, and OBSERVED
+  mode would otherwise execute the fork's code. Trigger on `pull_request`
+  (never `pull_request_target`). To classify a fork PR anyway, a maintainer
+  can dispatch the workflow manually with `pr-number` and `base-ref`, ideally
+  with `run-suite: false` for a read-only `INFERRED` pass that predicts
+  failures from the diff without executing anything.
 
 The posted comment is labeled **Observed** or **Inferred** so a prediction is
 never mistaken for a real run. The agent falls back to INFERRED on its own
