@@ -69,6 +69,7 @@ apt-get install -y --no-install-recommends \
 
 curl -fsSL "https://github.com/mvdan/sh/releases/download/v3.10.0/shfmt_v3.10.0_linux_amd64" -o /usr/local/bin/shfmt
 chmod +x /usr/local/bin/shfmt
+git config --global --add safe.directory /workspace
 EOF
     "${runtime}" rm -f "${container_name}" >/dev/null 2>&1 || true
     local detail
