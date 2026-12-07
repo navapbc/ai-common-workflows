@@ -119,8 +119,8 @@ skip_if_unavailable() {
 @test "strace validation: audit dry-run succeeds under syscall trace" {
   skip_if_unavailable
   if [[ "${STRACE_MODE}" == "host" ]]; then
-    bash -lc "set -euo pipefail && export LANG=C.UTF-8 LC_ALL=C.UTF-8 && bash -n '${AUDIT}' && TRACE_FILE=\$(mktemp) && strace -f -e trace=clone,clone3,fork,vfork,execve,execveat -o \"\${TRACE_FILE}\" -- bash '${AUDIT}' --dry-run tests/fixtures >/tmp/audit-dry-run.txt && test -s \"\${TRACE_FILE}\" && grep -Eq '(clone|fork|vfork|execve)' \"\${TRACE_FILE}\""
+    bash -lc "set -euo pipefail && export LANG=C.UTF-8 LC_ALL=C.UTF-8 AI_REVIEW_TOOL=copilot && bash -n '${AUDIT}' && TRACE_FILE=\$(mktemp) && strace -f -e trace=clone,clone3,fork,vfork,execve,execveat -o \"\${TRACE_FILE}\" -- bash '${AUDIT}' --dry-run tests/fixtures >/tmp/audit-dry-run.txt && test -s \"\${TRACE_FILE}\" && grep -Eq '(clone|fork|vfork|execve)' \"\${TRACE_FILE}\""
   else
-    "${STRACE_RUNTIME}" exec -w /workspace "${STRACE_CONTAINER}" bash -lc "set -euo pipefail && export LANG=C.UTF-8 LC_ALL=C.UTF-8 && bash -n '${AUDIT_CONTAINER}' && TRACE_FILE=\$(mktemp) && strace -f -e trace=clone,clone3,fork,vfork,execve,execveat -o \"\${TRACE_FILE}\" -- bash '${AUDIT_CONTAINER}' --dry-run tests/fixtures >/tmp/audit-dry-run.txt && test -s \"\${TRACE_FILE}\" && grep -Eq '(clone|fork|vfork|execve)' \"\${TRACE_FILE}\""
+    "${STRACE_RUNTIME}" exec -w /workspace "${STRACE_CONTAINER}" bash -lc "set -euo pipefail && export LANG=C.UTF-8 LC_ALL=C.UTF-8 AI_REVIEW_TOOL=copilot && bash -n '${AUDIT_CONTAINER}' && TRACE_FILE=\$(mktemp) && strace -f -e trace=clone,clone3,fork,vfork,execve,execveat -o \"\${TRACE_FILE}\" -- bash '${AUDIT_CONTAINER}' --dry-run tests/fixtures >/tmp/audit-dry-run.txt && test -s \"\${TRACE_FILE}\" && grep -Eq '(clone|fork|vfork|execve)' \"\${TRACE_FILE}\""
   fi
 }

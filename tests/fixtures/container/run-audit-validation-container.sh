@@ -106,6 +106,7 @@ git config --global --add safe.directory /workspace
 
 export LANG=C.UTF-8
 export LC_ALL=C.UTF-8
+export AI_REVIEW_TOOL=copilot
 
 for cmd in bash bats git python3 pytest shellcheck shfmt strace; do
   command -v "${cmd}" >/dev/null
