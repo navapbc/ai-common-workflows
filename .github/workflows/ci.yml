@@ -46,8 +46,8 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
-      - run: pip install pytest
+          python-version-file: ".python-version"
+      - run: pip install -r requirements-dev.txt
       - run: python -m pytest tests/python/ -q
 
   bats:
