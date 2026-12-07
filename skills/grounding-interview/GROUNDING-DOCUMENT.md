@@ -6,8 +6,8 @@ One per ticket. It lasts as long as the ticket does and is kept on the ticket, n
 
 End every statement with where it came from, so the person who signs off can see what to check:
 
-- `(told: <name or role>)` a person said it in the interview or on the ticket.
-- `(repo: <path>)` the repo states it, and it is about how this system behaves.
+- `(told: <name or role>)` a person said it in the interview or on the ticket. What a ticket says about the code is not told: check it against the code and cite the repo.
+- `(repo: <path>)` the repo states it, and it is about how this system behaves. For another repo of the system, put its name before the path.
 - `(assumed in repo: <path>)` the repo states it, but it is about something outside the repo, such as what a partner sends. Each one is also an open question until a person confirms it.
 - `(inferred)` nobody said it and the repo does not state it. Keep these few. Each one is repeated under "Inferred, not confirmed".
 

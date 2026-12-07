@@ -12,6 +12,8 @@ The sections of the grounding document are the agenda. Read them in [GROUNDING-D
 
 Read the ticket and its comments, the project context file if the repo has one (`PROJECT-CONTEXT.md` at the repo root, unless the agent instruction file names another), and any design doc the user names. Then read the code and tests the ticket touches. Do not ask for anything these already settle.
 
+What the ticket says about the code is a repo fact, and the code may have changed since the ticket was written. Check each such statement against the code as it is now, and tell the user which no longer hold before the first round.
+
 If `.grounding-documents/grounding-<ticket key>.md` already exists at the repo root, an interview for this ticket was finished or paused earlier. Read it, show the user what it holds, and continue from it.
 
 For a high-risk change, read back each project context entry the change relies on and ask the user to confirm it is still true.
@@ -20,7 +22,7 @@ For a high-risk change, read back each project context entry the change relies o
 
 Every gap in the grounding document is one of three kinds. Decide which before you ask.
 
-- **Repo fact**: something this repo's code, configuration or docs state about how this system behaves. Look it up and do not ask.
+- **Repo fact**: something the code, configuration or docs state about how this system behaves. This repo counts, and so does any other repo that the user or the agent instruction file names as part of the system, such as the repo that holds its infrastructure. Look it up and do not ask. When you cannot read a repo that would hold the answer, say so and ask the user for access to it, not for the answer.
 - **Outside fact**: something true outside the repo that only a person knows. What a partner or upstream system really sends and expects. How much traffic arrives. What the reporter means by a word. What happened in production. Ask it, with no recommended answer: a suggested answer to a factual question gets accepted without being checked.
 - **Decision**: a choice that belongs to the user or the product owner. Ask it, with your recommended answer and the reason for it.
 
@@ -48,7 +50,7 @@ Work in rounds. A round holds every question you can ask now, meaning every ques
 Recommended: <your answer and the reason>
 ```
 
-Then stop and wait. After the answers, work out the next round from scratch: an answer often raises questions that could not be asked before.
+Then stop and wait. After the answers, work out the next round from scratch: an answer often raises questions that could not be asked before. A question the user left unanswered is asked again under its first number.
 
 "I don't know" is a complete answer. Record the question under Open questions with the person or role who would know, and move on. Never fill it in.
 
@@ -65,3 +67,5 @@ Then write the grounding document from [GROUNDING-DOCUMENT.md](GROUNDING-DOCUMEN
 The grounding document is kept on the ticket, not in the repo. Never commit it, and remind the user to attach it to the ticket.
 
 If open questions belong to someone else, name who, so the user can send them on.
+
+If the grounding document contradicts the ticket, list each point where it does, so the user can correct the ticket. Planning and testing agents read both.
