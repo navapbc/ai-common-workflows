@@ -890,6 +890,40 @@ follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- **The test classifier never detected a fork pull request.** The shared
+  `ci::resolve_pr_context` skips a fork `pull_request` only when the calling
+  step provides `EVENT_NAME` and `IS_FORK_PR`. An absent signal deliberately
+  reads as "not a fork", because defaulting the other way would skip every
+  pull request. The review action wires both values. The classifier wired
+  neither, so its fork guard was dead code. That mattered twice over. On a
+  hosted runner a fork PR died with the unexplained "requires
+  ANTHROPIC_API_KEY" red X the guard exists to prevent. On a self-hosted
+  runner with ambient cloud credentials (a Bedrock instance role, Vertex ADC)
+  no withheld secret stopped the run, and the classifier's default
+  suite-running posture would execute the fork's code with write grants and
+  network access. The classifier now passes the same two values as the review
+  action, the `run-suite` input and `docs/test-classifier.md` say fork PRs
+  are skipped on the `pull_request` event and point at the manual-dispatch
+  escape hatch, and `tests/python/test_action_pr_context.py` asserts every
+  action's context step carries the fork signal, verified to fail against the
+  pre-fix wiring.
+
+- **The gate no longer trusts an `APPROVE` that carries findings.**
+  `gate_verdict.py` returned PASS for `review_action: APPROVE` without
+  reading the comments array. On the single-call path the gate reads the
+  model's own JSON block, so a self-contradictory emission (or a prompt
+  injection in the diff asking for the APPROVE marker) could carry HIGH or
+  CRITICAL findings past every gate surface at once, because the engine's
+  `--gate`, the Action's gate step, and the Jenkins plugin all defer to this
+  one evaluator. The fan-out path was already safe, since
+  `fold_review_json.py` recomputes the action from the merged findings. An
+  APPROVE is now honored only when the comments array is empty. A
+  finding-bearing APPROVE gets the same severity scan as COMMENT, so the data
+  wins over the self-reported action, and the REASON line names the
+  contradiction. LOW and MEDIUM findings still pass either way, same as
+  COMMENT. New cases in `tests/python/test_gate_verdict.py` hold it,
+  including the exploit case.
+
 - **`ai-security-compliance-review` shipped without its executable bit**, while
   its two sibling entrypoints had theirs. Invisible in CI because both actions
   invoke it as `bash <file>`; it breaks for anyone who installs the tree and

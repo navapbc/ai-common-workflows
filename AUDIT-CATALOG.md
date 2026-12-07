@@ -26,7 +26,6 @@ Total in scope: **126 files** (138 tracked outside `jenkins-plugin/`, minus 12 e
 - [X] engines/_common/scm/github.sh
 - [X] engines/_common/scm/github_payload.py
 
-
 ### Review engine (`engines/security-compliance-review/`)
 
 - [X] engines/security-compliance-review/README.md
@@ -41,8 +40,8 @@ Total in scope: **126 files** (138 tracked outside `jenkins-plugin/`, minus 12 e
 
 ## Priority 2 — GitHub Action front end
 
-- [ ] workflows/security-compliance-review/action.yml
-- [ ] workflows/_shared/lib/ci.sh
+- [X] workflows/security-compliance-review/action.yml
+- [X] workflows/_shared/lib/ci.sh
 
 ## Priority 3 — Copilot instructions and syncing
 
