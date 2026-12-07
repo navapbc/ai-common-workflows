@@ -27,6 +27,7 @@ jobs:
             engines/_common/harness/core.sh engines/_common/endpoints.sh \
             engines/_common/scm/github.sh \
             workflows/_shared/lib/ci.sh \
+            tests/fixtures/container/run-audit-validation-container.sh \
             tests/stubs/* tests/run.sh tests/lint_workflow_shell.sh
       - name: shfmt
         run: |
@@ -55,10 +56,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: sudo apt-get update && sudo apt-get install -y bats
-      - name: core + e2e + ci_shared + test_classifier + release
+      - name: core + e2e + ci_shared + test_classifier + audit + strace + release
         run: |
           bats tests/bats/core.bats tests/bats/e2e.bats tests/bats/ci_shared.bats \
-            tests/bats/test_classifier.bats tests/bats/audit.bats \
+            tests/bats/test_classifier.bats tests/bats/audit.bats tests/bats/strace_validation.bats \
             tests/bats/release.bats
 
   action-self-test:
