@@ -51,7 +51,7 @@ setup_file() {
   fi
 
   local bootstrap_log="${BATS_FILE_TMPDIR}/strace-bootstrap.log"
-  if ! "${runtime}" exec -i "${container_name}" bash -se >"${bootstrap_log}" 2>&1 <<'EOF'; then
+  if ! "${runtime}" exec -i -w /workspace "${container_name}" bash -se >"${bootstrap_log}" 2>&1 <<'EOF'; then
 set -euo pipefail
 
 apt-get update
@@ -111,7 +111,7 @@ skip_if_unavailable() {
     bash -lc 'set -euo pipefail && for cmd in bash bats git python3 pytest shellcheck shfmt strace; do command -v "$cmd" >/dev/null; done'
   else
     # shellcheck disable=SC2016
-    "${STRACE_RUNTIME}" exec "${STRACE_CONTAINER}" bash -lc 'set -euo pipefail && for cmd in bash bats git python3 pytest shellcheck shfmt strace; do command -v "$cmd" >/dev/null; done'
+    "${STRACE_RUNTIME}" exec -w /workspace "${STRACE_CONTAINER}" bash -lc 'set -euo pipefail && for cmd in bash bats git python3 pytest shellcheck shfmt strace; do command -v "$cmd" >/dev/null; done'
   fi
 }
 
@@ -120,6 +120,6 @@ skip_if_unavailable() {
   if [[ "${STRACE_MODE}" == "host" ]]; then
     bash -lc "set -euo pipefail && export LANG=C.UTF-8 LC_ALL=C.UTF-8 && bash -n '${AUDIT}' && TRACE_FILE=\$(mktemp) && strace -f -e trace=clone,clone3,fork,vfork,execve,execveat -o \"\${TRACE_FILE}\" -- bash '${AUDIT}' --dry-run tests/fixtures >/tmp/audit-dry-run.txt && test -s \"\${TRACE_FILE}\" && grep -Eq '(clone|fork|vfork|execve)' \"\${TRACE_FILE}\""
   else
-    "${STRACE_RUNTIME}" exec "${STRACE_CONTAINER}" bash -lc "set -euo pipefail && export LANG=C.UTF-8 LC_ALL=C.UTF-8 && bash -n '${AUDIT_CONTAINER}' && TRACE_FILE=\$(mktemp) && strace -f -e trace=clone,clone3,fork,vfork,execve,execveat -o \"\${TRACE_FILE}\" -- bash '${AUDIT_CONTAINER}' --dry-run tests/fixtures >/tmp/audit-dry-run.txt && test -s \"\${TRACE_FILE}\" && grep -Eq '(clone|fork|vfork|execve)' \"\${TRACE_FILE}\""
+    "${STRACE_RUNTIME}" exec -w /workspace "${STRACE_CONTAINER}" bash -lc "set -euo pipefail && export LANG=C.UTF-8 LC_ALL=C.UTF-8 && bash -n '${AUDIT_CONTAINER}' && TRACE_FILE=\$(mktemp) && strace -f -e trace=clone,clone3,fork,vfork,execve,execveat -o \"\${TRACE_FILE}\" -- bash '${AUDIT_CONTAINER}' --dry-run tests/fixtures >/tmp/audit-dry-run.txt && test -s \"\${TRACE_FILE}\" && grep -Eq '(clone|fork|vfork|execve)' \"\${TRACE_FILE}\""
   fi
 }
