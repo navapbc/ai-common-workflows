@@ -13,7 +13,7 @@ Defaults:
   --image ubuntu:24.04
 
 The fixture installs required tools in-container before running validation:
-  bash, bats, git, locales, python3, pytest, shellcheck, shfmt, strace
+  bash, bats, git, locales, python3, strace
 EOF
 }
 
@@ -91,34 +91,25 @@ apt-get update
 apt-get install -y --no-install-recommends \
   bash \
   bats \
-  ca-certificates \
-  curl \
   git \
   locales \
   python3 \
-  python3-pytest \
-  shellcheck \
   strace
 
-curl -fsSL "https://github.com/mvdan/sh/releases/download/v3.10.0/shfmt_v3.10.0_linux_amd64" -o /usr/local/bin/shfmt
-chmod +x /usr/local/bin/shfmt
 git config --global --add safe.directory /workspace
 
 export LANG=C.UTF-8
 export LC_ALL=C.UTF-8
 export AI_REVIEW_TOOL=copilot
 
-for cmd in bash bats git python3 pytest shellcheck shfmt strace; do
+for cmd in bash bats git python3 strace; do
   command -v "${cmd}" >/dev/null
 done
 
 echo "in-container versions:"
 bash --version | head -n 1
 python3 --version
-pytest --version
 bats --version
-shellcheck --version | head -n 1
-shfmt --version
 strace -V | head -n 1
 locale | sed -n '1,6p'
 

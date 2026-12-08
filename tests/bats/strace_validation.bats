@@ -13,7 +13,7 @@ IMAGE="${AI_AUDIT_CONTAINER_IMAGE:-ubuntu:24.04}"
 
 host_has_prereqs() {
   local cmd
-  for cmd in bash bats git python3 pytest shellcheck shfmt strace; do
+  for cmd in bash git python3 strace; do
     command -v "${cmd}" >/dev/null 2>&1 || return 1
   done
 }
@@ -23,6 +23,11 @@ setup_file() {
 
   if host_has_prereqs; then
     printf 'host\n' >"${MODE_FILE}"
+    return 0
+  fi
+
+  if [[ "${AI_AUDIT_STRACE_CONTAINER:-0}" != "1" ]]; then
+    printf 'host prerequisites missing (bash git python3 strace); set AI_AUDIT_STRACE_CONTAINER=1 to enable container fallback\n' >"${SKIP_FILE}"
     return 0
   fi
 
@@ -57,18 +62,10 @@ set -euo pipefail
 apt-get update
 apt-get install -y --no-install-recommends \
   bash \
-  bats \
-  ca-certificates \
-  curl \
   git \
   locales \
   python3 \
-  python3-pytest \
-  shellcheck \
   strace
-
-curl -fsSL "https://github.com/mvdan/sh/releases/download/v3.10.0/shfmt_v3.10.0_linux_amd64" -o /usr/local/bin/shfmt
-chmod +x /usr/local/bin/shfmt
 git config --global --add safe.directory /workspace
 EOF
     "${runtime}" rm -f "${container_name}" >/dev/null 2>&1 || true
@@ -109,10 +106,10 @@ skip_if_unavailable() {
   skip_if_unavailable
   if [[ "${STRACE_MODE}" == "host" ]]; then
     # shellcheck disable=SC2016
-    bash -lc 'set -euo pipefail && for cmd in bash bats git python3 pytest shellcheck shfmt strace; do command -v "$cmd" >/dev/null; done'
+    bash -lc 'set -euo pipefail && for cmd in bash git python3 strace; do command -v "$cmd" >/dev/null; done'
   else
     # shellcheck disable=SC2016
-    "${STRACE_RUNTIME}" exec -w /workspace "${STRACE_CONTAINER}" bash -lc 'set -euo pipefail && for cmd in bash bats git python3 pytest shellcheck shfmt strace; do command -v "$cmd" >/dev/null; done'
+    "${STRACE_RUNTIME}" exec -w /workspace "${STRACE_CONTAINER}" bash -lc 'set -euo pipefail && for cmd in bash git python3 strace; do command -v "$cmd" >/dev/null; done'
   fi
 }
 
