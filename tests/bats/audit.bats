@@ -12,24 +12,31 @@ load 'helpers'
 
 AUDIT="${REPO_ROOT}/engines/security-compliance-review/harness/ai-security-compliance-audit"
 
+setup_file() (
+  local template="${BATS_FILE_TMPDIR}/repo-template"
+  mkdir -p "${template}/src" "${template}/terraform" "${template}/vendor" || return
+  cd "${template}" || return
+  git init -q . || return
+  git config user.email t@example.com || return
+  git config user.name t || return
+  echo 'api_key = "AKIAIOSFODNN7EXAMPLE"' >src/app.py || return
+  echo 'resource "aws_db_instance" "x" {}' >terraform/rds.tf || return
+  echo 'helper' >src/util.py || return
+  echo 'third party' >vendor/lib.py || return
+  git add -A || return
+  git commit -qm init || return
+)
+
 setup() {
-  common_setup
+  common_setup || return
   unset CI # the audit warns under CI; most tests want the quiet path
   AUDIT_REPO="${BATS_TEST_TMPDIR}/audit-repo"
-  mkdir -p "${AUDIT_REPO}/src" "${AUDIT_REPO}/terraform" "${AUDIT_REPO}/vendor"
-  cd "${AUDIT_REPO}"
-  git init -q .
-  git config user.email t@example.com
-  git config user.name t
-  echo 'api_key = "AKIAIOSFODNN7EXAMPLE"' >src/app.py
-  echo 'resource "aws_db_instance" "x" {}' >terraform/rds.tf
-  echo 'helper' >src/util.py
-  echo 'third party' >vendor/lib.py
-  git add -A
-  git commit -qm init
+  mkdir "${AUDIT_REPO}" || return
+  cp -R "${BATS_FILE_TMPDIR}/repo-template/." "${AUDIT_REPO}" || return
+  cd "${AUDIT_REPO}" || return
   # Every real run now needs somewhere to write its bundle.
   OUT_PARENT="${BATS_TEST_TMPDIR}/audits"
-  mkdir -p "${OUT_PARENT}"
+  mkdir -p "${OUT_PARENT}" || return
   # bats is not a TTY, and the audit refuses to spend without confirmation
   # there. Set once here rather than on every invocation; the refusal itself is
   # tested explicitly below.
@@ -1624,6 +1631,18 @@ EOF
   [ "$status" -eq 1 ]
 }
 
+@test "audit: malformed first-pass JSON fails rather than reporting clean" {
+  cat >"${STUB_RESPONSE_FILE}" <<'EOF'
+<!-- AI_REVIEW_JSON_BEGIN -->
+{"review_action":"COMMENT","summary":"s","comments":[{"path":"src/app.py","line":1,]}
+<!-- AI_REVIEW_JSON_END -->
+<<<AI_REVIEW_RESULT:AUDIT_FINDINGS>>>
+EOF
+  run bash "${AUDIT}" --json-only
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"parseable findings JSON block in the AI response, or it violated the output contract"* ]]
+}
+
 @test "audit: rejects a marker that contradicts the JSON action" {
   write_audit_response "${STUB_RESPONSE_FILE}" AUDIT_CLEAN COMMENT '[{"path":"src/app.py","line":1,"severity":"HIGH","title":"Secret"}]'
   run bash "${AUDIT}" --json-only
@@ -1654,6 +1673,15 @@ EOF
   run bash "${AUDIT}" --json-only
   [ "$status" -eq 1 ]
   [[ "$output" == *"No AUDIT_CLEAN|AUDIT_FINDINGS result marker"* ]]
+}
+
+@test "audit: single-call trailing-marker trick fails closed after valid first-pass pair" {
+  write_audit_response "${STUB_RESPONSE_FILE}" AUDIT_FINDINGS COMMENT '[{"path":"src/app.py","line":1,"side":"RIGHT","perspective":"security","severity":"HIGH","title":"Secret","description":"d","suggestion_kind":"reference","suggestion_language":"python","suggestion_body":"x"}]'
+  printf '%s\n' '<<<AI_REVIEW_RESULT:AUDIT_CLEAN>>>' >>"${STUB_RESPONSE_FILE}"
+  run bash "${AUDIT}" --json-only
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"parseable findings JSON block in the AI response, or it violated the output contract"* ]]
+  [[ "$output" != *'"review_action":"APPROVE"'* ]]
 }
 
 @test "audit: single-call rejects an unterminated trailing marker" {
@@ -1776,6 +1804,28 @@ EOF
   AI_ADJUDICATION=independent run bash "${AUDIT}" --dry-run --no-adjudicate
   [[ "$output" == *"Adjudication:   off"* ]]
   [[ "$output" != *"+ 1 adjudication"* ]]
+}
+
+@test "audit: independent adjudication accepts a safe clean revision and updates action" {
+  local adj="${BATS_TEST_TMPDIR}/adjudicated-clean.txt"
+  write_audit_response "${adj}" AUDIT_CLEAN APPROVE '[]'
+  STUB_ADJ_RESPONSE_FILE="${adj}" AI_ADJUDICATION=independent \
+    run --separate-stderr bash "${AUDIT}" --json-only
+  [ "$status" -eq 0 ]
+  [[ "$stderr" != *"keeping the first-pass findings"* ]]
+  echo "$output" | python3 -c 'import json,sys; d=json.loads(sys.stdin.read()); assert d["review_action"]=="APPROVE" and d["comments"]==[]'
+}
+
+@test "audit: independent adjudication keeps first-pass findings on invalid revision" {
+  local adj="${BATS_TEST_TMPDIR}/adjudicated-invalid.txt"
+  cat >"${adj}" <<'EOF'
+<<<AI_REVIEW_RESULT:AUDIT_FINDINGS>>>
+EOF
+  STUB_ADJ_RESPONSE_FILE="${adj}" AI_ADJUDICATION=independent \
+    run --separate-stderr bash "${AUDIT}" --json-only
+  [ "$status" -eq 0 ]
+  [[ "$stderr" == *"keeping the first-pass findings"* ]]
+  echo "$output" | python3 -c 'import json,sys; d=json.loads(sys.stdin.read()); assert d["review_action"]=="COMMENT"; assert len(d["comments"])==1 and d["comments"][0]["title"]=="Hardcoded key"'
 }
 
 @test "audit: independent adjudication cannot introduce a new finding" {

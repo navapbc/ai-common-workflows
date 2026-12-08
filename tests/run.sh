@@ -22,6 +22,7 @@ if (( RUN_LINT )) && command -v shellcheck &>/dev/null; then
     engines/_common/harness/core.sh engines/_common/endpoints.sh \
     engines/_common/scm/github.sh \
     workflows/_shared/lib/ci.sh \
+    tests/fixtures/container/run-audit-validation-container.sh \
     tests/stubs/* tests/run.sh tests/lint_workflow_shell.sh || fail=1
 fi
 
@@ -36,7 +37,7 @@ python3 -m pytest tests/python/ -q || fail=1
 echo "==> embedded workflow shell"
 bash tests/lint_workflow_shell.sh || fail=1
 
-echo "==> bats: core + e2e + ci_shared + test_classifier + audit + release"
+echo "==> bats: core + e2e + ci_shared + test_classifier + audit + strace + release"
 # macOS stock bash 3.2 has a bug where a failing [[ ]] does not fire the ERR
 # trap bats relies on, so a failed assertion mid-test passes silently unless
 # it is the test's last line. A green run under it is meaningless, so refuse
@@ -48,7 +49,7 @@ if [[ "${BASH_VERSINFO[0]}" -lt 4 ]]; then
   exit 1
 fi
 bats tests/bats/core.bats tests/bats/e2e.bats tests/bats/ci_shared.bats \
-  tests/bats/test_classifier.bats tests/bats/audit.bats \
+  tests/bats/test_classifier.bats tests/bats/audit.bats tests/bats/strace_validation.bats \
   tests/bats/release.bats || fail=1
 
 # tests/corpus/ is the DETECTION corpus — fixture diffs with expected findings.

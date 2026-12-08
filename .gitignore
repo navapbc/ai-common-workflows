@@ -6,6 +6,9 @@ jenkins-plugin/work/
 __pycache__/
 *.pyc
 .pytest_cache/
+.venv/
+.venv-*/
+!.python-version
 
 # Editor / OS noise
 .DS_Store
