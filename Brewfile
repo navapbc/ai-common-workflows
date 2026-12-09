@@ -1,0 +1,11 @@
+brew "pyenv"
+brew "pyenv-virtualenv"
+brew "python"
+
+brew "bash"
+brew "bats-core"
+brew "parallel"
+brew "shellcheck"
+brew "shfmt"
+brew "actionlint"
+brew "gh"

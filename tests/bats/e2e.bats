@@ -6,31 +6,52 @@
 
 bats_require_minimum_version 1.5.0
 
+load 'helpers'
+
+setup_file() (
+  local template="${BATS_FILE_TMPDIR}/repo-template"
+  mkdir "${template}" || return
+  cd "${template}" || return
+  git init -qb main || return
+  git config user.email t@t || return
+  git config user.name t || return
+  mkdir -p src infra || return
+  echo "print('hi')" > src/app.py || return
+  git add -A || return
+  git commit -qm base || return
+  git update-ref refs/remotes/origin/main main || return
+  git checkout -qb feature || return
+  printf 'import os\napi_key = "AKIAIOSFODNN7EXAMPLE"\nprint(api_key)\n' > src/app.py || return
+  printf 'resource "aws_db_instance" "db" {\n  allocated_storage = 10\n}\n' > infra/rds.tf || return
+  git add -A || return
+  git commit -qm change || return
+)
+
 setup() {
-  REPO_ROOT="$(cd "${BATS_TEST_DIRNAME}/../.." && pwd)"
+  REPO_ROOT="$(cd "${BATS_TEST_DIRNAME}/../.." && pwd)" || return
   ENGINE="${REPO_ROOT}/engines/security-compliance-review/harness/ai-security-compliance-review"
   STUBS="${REPO_ROOT}/tests/stubs"
   FIX="${REPO_ROOT}/tests/fixtures"
   export PATH="${STUBS}:${PATH}"
   export AI_REVIEW_TOOL=claude ANTHROPIC_API_KEY=test CI=true NO_COLOR=1
+  # Host/CI config must never leak into engine test behavior.
+  unset GITHUB_TOKEN GH_TOKEN AI_REVIEW_PROVIDER AI_REVIEW_MODEL || true
+  sanitize_endpoint_env
 
-  WORK="$(mktemp -d)"
-  cd "${WORK}"
-  git init -qb main
-  git config user.email t@t
-  git config user.name t
-  mkdir -p src infra
-  echo "print('hi')" > src/app.py
-  git add -A && git commit -qm base
-  git update-ref refs/remotes/origin/main main
-  git checkout -qb feature
-  printf 'import os\napi_key = "AKIAIOSFODNN7EXAMPLE"\nprint(api_key)\n' > src/app.py
-  printf 'resource "aws_db_instance" "db" {\n  allocated_storage = 10\n}\n' > infra/rds.tf
-  git add -A && git commit -qm change
+  WORK="${BATS_TEST_TMPDIR}/repo"
+  mkdir "${WORK}" || return
+  cp -R "${BATS_FILE_TMPDIR}/repo-template/." "${WORK}" || return
+  cd "${WORK}" || return
 }
 
-teardown() {
-  rm -rf "${WORK}"
+write_review_response() {
+  local target="$1" marker="$2" action="$3" comments="$4"
+  cat >"${target}" <<EOF
+<!-- AI_REVIEW_JSON_BEGIN -->
+{"review_action":"${action}","summary":"test response","comments":${comments}}
+<!-- AI_REVIEW_JSON_END -->
+<<<AI_REVIEW_RESULT:${marker}>>>
+EOF
 }
 
 @test "single-call review prints report and exits 0 (advisory)" {
@@ -61,6 +82,103 @@ teardown() {
   [ "$status" -eq 0 ]
 }
 
+@test "--help describes gate as HIGH/CRITICAL plus REQUEST_CHANGES blocking" {
+  run bash "${ENGINE}" --help
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"HIGH/CRITICAL"* ]]
+  [[ "$output" == *"REQUEST_CHANGES"* ]]
+  [[ "$output" == *"Posting still requires"* ]]
+  [[ "$output" != *"still post but do not fail the build"* ]]
+}
+
+@test "single-call review rejects a marker that contradicts JSON" {
+  local response="${WORK}/response.txt"
+  write_review_response "${response}" APPROVE COMMENT '[{"path":"src/app.py","line":3,"perspective":"security","severity":"HIGH","title":"Secret"}]'
+  STUB_RESPONSE_FILE="${response}" run bash "${ENGINE}" --against origin/main --json-only
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"contract"* ]]
+}
+
+@test "single-call review rejects APPROVE with findings and COMMENT without findings" {
+  local response="${WORK}/response.txt" marker action comments
+  for marker in APPROVE COMMENT; do
+    if [[ "${marker}" == APPROVE ]]; then
+      action=APPROVE
+      comments='[{"path":"src/app.py","line":3,"severity":"HIGH","title":"Secret"}]'
+    else
+      action=COMMENT
+      comments='[]'
+    fi
+    write_review_response "${response}" "${marker}" "${action}" "${comments}"
+    STUB_RESPONSE_FILE="${response}" run bash "${ENGINE}" --against origin/main --json-only
+    [ "$status" -eq 1 ]
+    [[ "$output" == *"contract"* ]]
+  done
+}
+
+@test "single-call review accepts model-emitted REQUEST_CHANGES with findings" {
+  local response="${WORK}/response.txt"
+  write_review_response "${response}" REQUEST_CHANGES REQUEST_CHANGES '[{"path":"src/app.py","line":3,"severity":"HIGH","title":"Secret"}]'
+  STUB_RESPONSE_FILE="${response}" run --separate-stderr bash "${ENGINE}" --against origin/main --json-only
+  [ "$status" -eq 0 ]
+  echo "$output" | python3 -c 'import json,sys; d=json.loads(sys.stdin.read()); assert d["review_action"]=="REQUEST_CHANGES"; assert len(d["comments"])==1'
+}
+
+@test "single-call review rejects REQUEST_CHANGES without findings" {
+  local response="${WORK}/response.txt"
+  write_review_response "${response}" REQUEST_CHANGES REQUEST_CHANGES '[]'
+  STUB_RESPONSE_FILE="${response}" run bash "${ENGINE}" --against origin/main --json-only
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"contract"* ]]
+}
+
+@test "single-call review rejects an invalid marker after a valid marker" {
+  local response="${WORK}/response.txt"
+  write_review_response "${response}" APPROVE APPROVE '[]'
+  printf '%s\n' '<<<AI_REVIEW_RESULT:INVALID>>>' >>"${response}"
+  STUB_RESPONSE_FILE="${response}" run bash "${ENGINE}" --against origin/main --json-only
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"Could not parse review result marker"* ]]
+}
+
+@test "single-call review rejects an unterminated trailing marker" {
+  local response="${WORK}/response.txt"
+  write_review_response "${response}" APPROVE APPROVE '[]'
+  printf '%s\n' '<<<AI_REVIEW_RESULT:COMMENT' >>"${response}"
+  STUB_RESPONSE_FILE="${response}" run bash "${ENGINE}" --against origin/main --json-only
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"Could not parse review result marker"* ]]
+}
+
+@test "single-call review rejects missing final marker after JSON" {
+  local response="${WORK}/response.txt"
+  cat >"${response}" <<'EOF'
+<<<AI_REVIEW_RESULT:COMMENT>>>
+<!-- AI_REVIEW_JSON_BEGIN -->
+{"review_action":"COMMENT","summary":"s","comments":[{"path":"src/app.py","line":3,"side":"RIGHT","perspective":"security","severity":"HIGH","title":"Secret","description":"d","suggestion_kind":"reference","suggestion_language":"python","suggestion_body":"x"}]}
+<!-- AI_REVIEW_JSON_END -->
+EOF
+  STUB_RESPONSE_FILE="${response}" run bash "${ENGINE}" --against origin/main --json-only
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"parseable JSON block or violated the review contract"* ]]
+}
+
+@test "single-call review rejects marker after first JSON block only" {
+  local response="${WORK}/response.txt"
+  cat >"${response}" <<'EOF'
+<!-- AI_REVIEW_JSON_BEGIN -->
+{"review_action":"COMMENT","summary":"first","comments":[{"path":"src/app.py","line":3,"side":"RIGHT","perspective":"security","severity":"HIGH","title":"First","description":"d","suggestion_kind":"reference","suggestion_language":"python","suggestion_body":"x"}]}
+<!-- AI_REVIEW_JSON_END -->
+<<<AI_REVIEW_RESULT:COMMENT>>>
+<!-- AI_REVIEW_JSON_BEGIN -->
+{"review_action":"COMMENT","summary":"second","comments":[{"path":"src/app.py","line":4,"side":"RIGHT","perspective":"security","severity":"HIGH","title":"Second","description":"d","suggestion_kind":"reference","suggestion_language":"python","suggestion_body":"x"}]}
+<!-- AI_REVIEW_JSON_END -->
+EOF
+  STUB_RESPONSE_FILE="${response}" run bash "${ENGINE}" --against origin/main --json-only
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"parseable JSON block or violated the review contract"* ]]
+}
+
 @test "--dry-run makes no AI call" {
   local calls="${WORK}/calls.log"
   STUB_CALLS="${calls}" STUB_RESPONSE_FILE="${FIX}/response-comment.txt" \
@@ -68,6 +186,24 @@ teardown() {
   [ "$status" -eq 0 ]
   [ ! -f "${calls}" ]
   [[ "$output" == *"DRY-RUN"* ]]
+}
+
+@test "review: changed paths with reserved delimiters fail closed" {
+  printf 'print("x")\n' >"src/pipe|name.py"
+  git add "src/pipe|name.py" && git commit -qm pipe
+  run bash "${ENGINE}" --against origin/main --dry-run
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"Unsupported changed path contains a reserved delimiter character"* ]]
+}
+
+@test "review: reserved-delimiter paths fail closed on real runs too" {
+  local calls="${WORK}/calls.log"
+  printf 'print("x")\n' >"src/pipe|name.py"
+  git add "src/pipe|name.py" && git commit -qm pipe
+  STUB_CALLS="${calls}" run bash "${ENGINE}" --against origin/main --json-only
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"Unsupported changed path contains a reserved delimiter character"* ]]
+  [ ! -f "${calls}" ]
 }
 
 @test "profile: defaults to base" {
@@ -236,6 +372,66 @@ teardown() {
   echo "$output" | python3 -c 'import json,sys; d=json.loads(sys.stdin.read()); assert d["review_action"]=="COMMENT"; assert "diff batch(es)" in d["summary"]'
 }
 
+@test "fan-out review rejects a batch with a contradictory marker and JSON" {
+  local response="${WORK}/response.txt"
+  write_review_response "${response}" APPROVE COMMENT '[{"path":"src/app.py","line":3,"severity":"HIGH","title":"Secret"}]'
+  AI_REVIEW_BATCH_MIN_FILES=1 STUB_RESPONSE_FILE="${response}" \
+    run bash "${ENGINE}" --against origin/main --jobs 2 --json-only
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"Fan-out did not review every batch"* ]]
+}
+
+@test "fan-out review rejects a batch with an invalid trailing marker" {
+  local response="${WORK}/response.txt"
+  write_review_response "${response}" APPROVE APPROVE '[]'
+  printf '%s\n' '<<<AI_REVIEW_RESULT:AUDIT_CLEAN>>>' >>"${response}"
+  AI_REVIEW_BATCH_MIN_FILES=1 STUB_RESPONSE_FILE="${response}" \
+    run bash "${ENGINE}" --against origin/main --jobs 2 --json-only
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"Fan-out did not review every batch"* ]]
+}
+
+@test "fan-out review rejects a batch with an unterminated trailing marker" {
+  local response="${WORK}/response.txt"
+  write_review_response "${response}" APPROVE APPROVE '[]'
+  printf '%s\n' '<<<AI_REVIEW_RESULT:COMMENT' >>"${response}"
+  AI_REVIEW_BATCH_MIN_FILES=1 STUB_RESPONSE_FILE="${response}" \
+    run bash "${ENGINE}" --against origin/main --jobs 2 --json-only
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"Fan-out did not review every batch"* ]]
+}
+
+@test "fan-out review rejects a batch with no final marker after JSON" {
+  local response="${WORK}/response.txt"
+  cat >"${response}" <<'EOF'
+<<<AI_REVIEW_RESULT:COMMENT>>>
+<!-- AI_REVIEW_JSON_BEGIN -->
+{"review_action":"COMMENT","summary":"s","comments":[{"path":"src/app.py","line":3,"side":"RIGHT","perspective":"security","severity":"HIGH","title":"Secret","description":"d","suggestion_kind":"reference","suggestion_language":"python","suggestion_body":"x"}]}
+<!-- AI_REVIEW_JSON_END -->
+EOF
+  AI_REVIEW_BATCH_MIN_FILES=1 STUB_RESPONSE_FILE="${response}" \
+    run bash "${ENGINE}" --against origin/main --jobs 2 --json-only
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"Fan-out did not review every batch"* ]]
+}
+
+@test "fan-out review rejects marker after first JSON block only" {
+  local response="${WORK}/response.txt"
+  cat >"${response}" <<'EOF'
+<!-- AI_REVIEW_JSON_BEGIN -->
+{"review_action":"COMMENT","summary":"first","comments":[{"path":"src/app.py","line":3,"side":"RIGHT","perspective":"security","severity":"HIGH","title":"First","description":"d","suggestion_kind":"reference","suggestion_language":"python","suggestion_body":"x"}]}
+<!-- AI_REVIEW_JSON_END -->
+<<<AI_REVIEW_RESULT:COMMENT>>>
+<!-- AI_REVIEW_JSON_BEGIN -->
+{"review_action":"COMMENT","summary":"second","comments":[{"path":"src/app.py","line":4,"side":"RIGHT","perspective":"security","severity":"HIGH","title":"Second","description":"d","suggestion_kind":"reference","suggestion_language":"python","suggestion_body":"x"}]}
+<!-- AI_REVIEW_JSON_END -->
+EOF
+  AI_REVIEW_BATCH_MIN_FILES=1 STUB_RESPONSE_FILE="${response}" \
+    run bash "${ENGINE}" --against origin/main --jobs 2 --json-only
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"Fan-out did not review every batch"* ]]
+}
+
 @test "independent adjudication runs a second call and can clear findings" {
   local calls="${WORK}/calls.log"
   STUB_RESPONSE_FILE="${FIX}/response-comment.txt" \
@@ -245,6 +441,26 @@ teardown() {
   [ "$status" -eq 0 ]
   [ "$(wc -l < "${calls}")" -eq 2 ]  # first pass + adjudication
   echo "$output" | python3 -c 'import json,sys; d=json.loads(sys.stdin.read()); assert d["review_action"]=="APPROVE"; assert d["comments"]==[]'
+}
+
+@test "independent review adjudication cannot introduce a new finding" {
+  local adj="${WORK}/adjudicated.txt"
+  write_review_response "${adj}" COMMENT COMMENT '[{"path":"src/app.py","line":3,"side":"RIGHT","perspective":"security","severity":"LOW","title":"A new finding"}]'
+  STUB_RESPONSE_FILE="${FIX}/response-comment.txt" STUB_ADJ_RESPONSE_FILE="${adj}" \
+    AI_ADJUDICATION=independent run --separate-stderr bash "${ENGINE}" --against origin/main --json-only
+  [ "$status" -eq 0 ]
+  [[ "$stderr" == *"keeping the first-pass result"* ]]
+  echo "$output" | python3 -c 'import json,sys; d=json.loads(sys.stdin.read()); assert len(d["comments"])==2 and d["comments"][0]["title"]=="Hardcoded AWS access key"'
+}
+
+@test "independent review adjudication cannot raise a finding's severity" {
+  local adj="${WORK}/adjudicated.txt"
+  write_review_response "${adj}" COMMENT COMMENT '[{"path":"infra/rds.tf","line":2,"side":"RIGHT","perspective":"compliance","severity":"CRITICAL","title":"RDS instance without encryption at rest"}]'
+  STUB_RESPONSE_FILE="${FIX}/response-comment.txt" STUB_ADJ_RESPONSE_FILE="${adj}" \
+    AI_ADJUDICATION=independent run --separate-stderr bash "${ENGINE}" --against origin/main --json-only
+  [ "$status" -eq 0 ]
+  [[ "$stderr" == *"keeping the first-pass result"* ]]
+  echo "$output" | python3 -c 'import json,sys; d=json.loads(sys.stdin.read()); assert len(d["comments"])==2 and d["comments"][1]["severity"]=="HIGH"'
 }
 
 @test "post-only mode posts without any AI call" {

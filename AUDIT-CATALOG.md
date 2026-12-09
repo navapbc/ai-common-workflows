@@ -56,6 +56,33 @@ Total in scope: **126 files** (138 tracked outside `jenkins-plugin/`, minus 12 e
 - [X] copilot-instructions/profiles/cms-ars-5.1/instructions/ai-review-security-additions.instructions.md
 - [X] examples/workflows/copilot-instructions-sync.yml
 
+### Priority 3 completion evidence
+
+The session audit matrix recorded all ten rows as `done`: no contract drift
+and no remediation required. This tracked snapshot maps each checked row to the
+contract reviewed; the original session DB is not part of this repository.
+
+| Audited file | Contract checked |
+|---|---|
+| [Copilot README](copilot-instructions/README.md) | Base/profile composition, pull-request-gated sync, `ACW_REF` SHA opt-in |
+| [Base auth](copilot-instructions/base/instructions/ai-review-auth.instructions.md) | Severity/citation format and overlay precedence |
+| [Base IaC](copilot-instructions/base/instructions/ai-review-iac.instructions.md) | Framework-neutral control themes and compliance format |
+| [Base scripts](copilot-instructions/base/instructions/ai-review-scripts.instructions.md) | Fail-closed script checks and security comment format |
+| [Base security](copilot-instructions/base/instructions/ai-review-security.instructions.md) | Severity ladder, structured comments and advisory action |
+| [Baseline profile](copilot-instructions/profiles/baseline/README.md) | No-additions baseline |
+| [CMS auth additions](copilot-instructions/profiles/cms-ars-5.1/instructions/ai-review-auth-additions.instructions.md) | FIPS precedence and PHI severity handoff |
+| [CMS IaC additions](copilot-instructions/profiles/cms-ars-5.1/instructions/ai-review-iac-additions.instructions.md) | Control-ID mapping and citation override |
+| [CMS security additions](copilot-instructions/profiles/cms-ars-5.1/instructions/ai-review-security-additions.instructions.md) | PHI ladder and control-ID citation override |
+| [Instruction sync](examples/workflows/copilot-instructions-sync.yml) | Least-privilege token, PR-only updates, stale-additions cleanup and `ACW_REF` |
+
+No contract-affecting drift was found, so no fail-first test was needed.
+Focused regressions: [security floor](tests/python/test_floor_is_framework_neutral.py),
+[profile naming](tests/python/test_profile_naming.py),
+[pin hygiene](tests/python/test_pin_hygiene.py) and
+[doc links](tests/python/test_doc_links.py). Run with
+`PYENV_VERSION=python3.13 python3 -m pytest tests/python/test_floor_is_framework_neutral.py tests/python/test_profile_naming.py tests/python/test_pin_hygiene.py tests/python/test_doc_links.py`.
+Recorded for the integrated tree: **165 passed, 1 skipped** (2026-12-09 UTC).
+
 ## Priority 4 — Consumer examples (what adopters copy)
 
 - [ ] examples/workflows/ai-security-compliance-review.yml

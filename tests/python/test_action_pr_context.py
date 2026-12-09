@@ -152,6 +152,38 @@ def test_both_context_inputs_reach_the_resolving_step(path):
 
 
 @pytest.mark.parametrize("path", ACTIONS, ids=lambda p: p.parent.name)
+def test_the_fork_guard_signal_reaches_the_resolving_step(path):
+    """The fork-PR skip in ci::resolve_pr_context fires only when the step
+    provides EVENT_NAME and IS_FORK_PR. The lib treats an absent signal as
+    "not a fork" on purpose (defaulting to skip would skip every PR), so an
+    action that forgets to wire the pair disables the guard silently.
+
+    That happened: test-classifier shipped without them, so a fork
+    pull_request was never skipped. In its default suite-running posture the
+    agent EXECUTES the PR's code, and on a runner with ambient cloud
+    credentials (bedrock instance role, vertex ADC) no withheld secret stops
+    the run. Every action that resolves PR context must carry the signal.
+    """
+    for env in _context_env_blocks(path.read_text()):
+        for key in ("EVENT_NAME", "IS_FORK_PR"):
+            assert key in env, (
+                f"{path.parent.name} resolves the PR context without {key}, "
+                "so ci::resolve_pr_context can never detect a fork PR"
+            )
+        assert "github.event_name" in env["EVENT_NAME"], (
+            f"{path.parent.name}: EVENT_NAME must come from github.event_name, "
+            f"got {env['EVENT_NAME']!r}"
+        )
+        assert (
+            "github.event.pull_request.head.repo.full_name" in env["IS_FORK_PR"]
+            and "github.repository" in env["IS_FORK_PR"]
+        ), (
+            f"{path.parent.name}: IS_FORK_PR must compare the head repo to the "
+            f"repository, got {env['IS_FORK_PR']!r}"
+        )
+
+
+@pytest.mark.parametrize("path", ACTIONS, ids=lambda p: p.parent.name)
 def test_pr_number_docs_say_base_ref_comes_with_it(path):
     """The original description is what made the gap plausible to a reader.
 
