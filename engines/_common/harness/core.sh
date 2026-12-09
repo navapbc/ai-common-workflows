@@ -366,6 +366,22 @@ ai_review::changed_files() {
     git_args=(diff --cached --name-only -z)
   fi
 
+  # Run git into a temp file first so its exit status is checked. Reading
+  # straight from a process substitution would turn a failed diff (bad ref,
+  # not a repo) into an empty list with a successful return: callers would
+  # then report "no changes" instead of an error.
+  local listing
+  listing="$(mktemp "${TMPDIR:-/tmp}/ai-changed-files.XXXXXX")"
+  if ! git "${git_args[@]}" >"${listing}"; then
+    rm -f "${listing}"
+    ai_review::err "Could not list changed files (git ${git_args[*]} failed)"
+    return 1
+  fi
+  # Open, then unlink: the fd keeps the data readable and nothing is left
+  # behind on any exit path (including the exit 1 below).
+  exec 3<"${listing}"
+  rm -f "${listing}"
+
   local f
   while IFS= read -r -d '' f; do
     # Batch records use "|" separators and tab-delimited sentinels. Newlines,
@@ -378,7 +394,8 @@ ai_review::changed_files() {
       exit 1
     fi
     printf '%s\n' "${f}"
-  done < <(git "${git_args[@]}")
+  done <&3
+  exec 3<&-
 }
 
 ai_review::diff_command_description() {
