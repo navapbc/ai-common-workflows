@@ -1668,13 +1668,16 @@ print("\n".join(sorted(dirs)))')"
       ai_review::info "  merged with the findings already in the bundle"
     fi
     if ((RESUME == 1)); then
-      if ! python3 - "${segment_findings_file}" "${findings_file}" <<'PY'
+      # Compare outside the `if` header: shfmt versions disagree on how a
+      # heredoc inside `if ...; then` is laid out, so keep it on its own line.
+      local findings_changed=0
+      python3 - "${segment_findings_file}" "${findings_file}" <<'PY' || findings_changed=1
 import json, sys
 before = json.load(open(sys.argv[1], encoding="utf-8"))
 after = json.load(open(sys.argv[2], encoding="utf-8"))
 raise SystemExit(0 if before == after else 1)
 PY
-      then
+      if ((findings_changed == 1)); then
         local merged_summary
         merged_summary="$(
           python3 - "${findings_file}" <<'PY'
