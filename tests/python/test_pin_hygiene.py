@@ -7,9 +7,10 @@ to state and easy to erode: the natural thing to write in an example is
 `@v1.0.0`, and a reviewer skims past it.
 
 These tests fail when a doc or example shows a mutable reference, so the rule is
-enforced by CI rather than by remembering. They deliberately check the copy a
-consumer would paste, not this repo's own CI — it pins `actions/*` by SHA too,
-but that is a separate concern with its own reviewers.
+enforced by CI rather than by remembering. They check the copy a consumer would
+paste, plus this repo's own `.github/workflows/`: a reviewer that ships SHA-pin
+advice while running an unpinned third-party action in its own CI is the kind
+of gap that goes unnoticed precisely because nobody copies it.
 """
 
 import pathlib
@@ -47,9 +48,9 @@ PLACEHOLDERS = {
 }
 
 
-def _scan(pattern):
+def _scan(pattern, paths=None):
     hits = []
-    for path in SCANNED:
+    for path in SCANNED if paths is None else paths:
         if not path.exists():
             continue
         for lineno, line in enumerate(path.read_text().splitlines(), 1):
@@ -94,6 +95,32 @@ def test_the_any_action_scan_sees_third_party_actions():
     # is the one before it with a different name.
     found = {ref.split("@", 1)[0] for _, _, ref, _ in _scan(ANY_USES_RE)}
     assert any(not a.startswith("navapbc/ai-common-workflows") for a in found), found
+
+
+# This repo's own workflows. Kept as a separate list rather than added to
+# SCANNED because the prose tests below (ACW_REF wording, "the PR is the gate")
+# are about what a consumer pastes and have nothing to say about ci.yml.
+OWN_WORKFLOWS = sorted(ROOT.glob(".github/workflows/*.yml"))
+
+
+def test_this_repos_own_workflows_pin_every_action_by_sha():
+    """ci.yml and release.yml hold the same rule the docs hand to consumers.
+
+    A mutable tag on a third-party action here lets a retagged release run
+    arbitrary code in this repo's CI, including the job that decides whether a
+    PR to the reviewer itself is green.
+    """
+    hits = _scan(ANY_USES_RE, OWN_WORKFLOWS)
+    assert hits, "no `uses:` lines found under .github/workflows/ — check ANY_USES_RE"
+    bad = []
+    for p, n, ref_with_action, line in hits:
+        ref = ref_with_action.rsplit("@", 1)[1]
+        if not SHA_RE.match(ref):
+            bad.append((p, n, ref_with_action, line))
+    assert not bad, "mutable refs in this repo's own workflows (use a 40-char SHA):\n" + "\n".join(
+        f"  {p}:{n}  {ref}\n    {line}" for p, n, ref, line in bad
+    )
+
 
 
 # ── the instruction sync is the documented exception ───────────────────────

@@ -31,7 +31,9 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 CI_LIB = ROOT / "workflows" / "_shared" / "lib" / "ci.sh"
 ACTIONS = sorted(ROOT.glob("workflows/*/action.yml"))
 
-EXACT = re.compile(r"^\d+\.\d+\.\d+")
+# End-anchored: `1.2.3 || 2.0.0` and `1.2.3 - 2.0.0` are npm ranges that start
+# with an exact version. The optional suffix admits an exact prerelease pin.
+EXACT = re.compile(r"^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$")
 PIN = re.compile(r'^_AI_CLI_VER_([A-Z]+)="([^"]*)"', re.M)
 
 

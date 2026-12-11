@@ -8,7 +8,10 @@
 #   STUB_GH_POSTED     file to append each posted review/comment payload to
 #   STUB_GH_POST_EXIT  exit code for the review/comment POST (default 0)
 #   STUB_GH_BASE       base branch for `gh pr view <n>` (default: main)
+#   STUB_GH_CALLS      file to append every invocation's argv to (GET or POST)
 set -euo pipefail
+
+[[ -n "${STUB_GH_CALLS:-}" ]] && printf '%s\n' "$*" >> "${STUB_GH_CALLS}"
 
 case "$1" in
   auth)
