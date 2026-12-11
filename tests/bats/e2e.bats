@@ -471,13 +471,16 @@ EOF
 }
 
 @test "AI phase (--json-out, no --post-comments) never touches the SCM" {
-  # This is the token-free phase the front ends run: it must not call gh at all.
-  local jf="${WORK}/findings.json" posted="${WORK}/posted.ndjson"
-  STUB_RESPONSE_FILE="${FIX}/response-comment.txt" STUB_GH_POSTED="${posted}" \
+  # This is the token-free phase the front ends run: it must not call gh at
+  # all. A call log rather than the POSTED file, because the engine also makes
+  # GETs (pr view, existing comments, PR files) and those would fail just the
+  # same with no token in scope.
+  local jf="${WORK}/findings.json" ghlog="${WORK}/gh-calls.log"
+  STUB_RESPONSE_FILE="${FIX}/response-comment.txt" STUB_GH_CALLS="${ghlog}" \
     run bash "${ENGINE}" --against origin/main --json-out "${jf}"
   [ "$status" -eq 0 ]
   [ -f "${jf}" ]        # findings written for the post phase to consume
-  [ ! -f "${posted}" ] # gh was never invoked
+  [ ! -f "${ghlog}" ]   # gh was never invoked, GET or POST
 }
 
 @test "dry-run needs no LLM credentials" {
