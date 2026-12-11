@@ -485,6 +485,15 @@ audit::require_json() {
   printf '%s' "${json}"
 }
 
+# audit::action_from_marker <marker> — project validated marker to review_action.
+audit::action_from_marker() {
+  case "$1" in
+    AUDIT_CLEAN) printf 'APPROVE' ;;
+    AUDIT_FINDINGS) printf 'COMMENT' ;;
+    *) return 1 ;;
+  esac
+}
+
 # ── One batch (fan-out worker) ──────────────────────────────────────────────
 audit::worker_main() {
   local record="$1"
@@ -1573,7 +1582,10 @@ print("\n".join(sorted(dirs)))')"
       ai_review::err "No parseable findings JSON block in the AI response, or it violated the output contract."
       exit 1
     fi
-    result="$(printf '%s' "${audit_json}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["review_action"])')"
+    if ! result="$(audit::action_from_marker "${marker}")"; then
+      ai_review::err "No ${AI_REVIEW_MARKER_VOCAB} result marker in the AI response."
+      exit 1
+    fi
     bundle_output="$(audit::narrative_from_ai_output "${human_output}")"
   fi
 
@@ -1594,11 +1606,16 @@ print("\n".join(sorted(dirs)))')"
       elif ! ai_review::adjudication_is_safe "${audit_json}" "${adj_json}"; then
         ai_review::warn "Adjudication changed findings outside allowed bounds; keeping the first-pass findings."
       else
-        audit_json="${adj_json}"
-        result="$(printf '%s' "${audit_json}" | python3 -c 'import json,sys; print(json.load(sys.stdin)["review_action"])')"
-        human_output="${adj_output}"
-        bundle_output="$(audit::narrative_from_ai_output "${adj_output}")"
-        ((JSON_ONLY == 0)) && printf '%s\n' "${adj_output}"
+        local adj_result
+        if ! adj_result="$(audit::action_from_marker "${adj_marker}")"; then
+          ai_review::warn "Adjudication produced no parseable marker/JSON; keeping the first-pass findings."
+        else
+          audit_json="${adj_json}"
+          result="${adj_result}"
+          human_output="${adj_output}"
+          bundle_output="$(audit::narrative_from_ai_output "${adj_output}")"
+          ((JSON_ONLY == 0)) && printf '%s\n' "${adj_output}"
+        fi
       fi
     else
       ai_review::warn "Adjudication failed (rc=${adj_rc}); keeping the first-pass findings."

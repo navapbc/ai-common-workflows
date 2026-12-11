@@ -27,6 +27,7 @@ jobs:
             engines/_common/harness/core.sh engines/_common/endpoints.sh \
             engines/_common/scm/github.sh \
             workflows/_shared/lib/ci.sh \
+            tests/fixtures/container/run-audit-validation-container.sh \
             tests/stubs/* tests/run.sh tests/lint_workflow_shell.sh
       - name: shfmt
         run: |
@@ -46,8 +47,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.12"
-      - run: pip install pytest
+          python-version-file: ".python-version"
+      - run: pip install -r requirements-dev.txt
       - run: python -m pytest tests/python/ -q
 
   bats:
@@ -55,11 +56,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: sudo apt-get update && sudo apt-get install -y bats
-      - name: core + e2e + ci_shared + test_classifier + release
+      - run: sudo apt-get update && sudo apt-get install -y bats strace
+      - name: core + e2e + ci_shared + test_classifier + audit + strace + release
+
         run: |
           bats tests/bats/core.bats tests/bats/e2e.bats tests/bats/ci_shared.bats \
-            tests/bats/test_classifier.bats tests/bats/audit.bats \
+            tests/bats/test_classifier.bats tests/bats/audit.bats tests/bats/strace_validation.bats \
             tests/bats/release.bats
 
   action-self-test:

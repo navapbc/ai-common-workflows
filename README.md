@@ -44,6 +44,24 @@ in scope. Before adopting, three things are imperative:
 
 Full trust model and checklist in [docs/security.md](docs/security.md).
 
+## Local development (pyenv)
+
+To match CI with minimal version drift, this repo uses `.python-version` as the
+single default interpreter source and `requirements-dev.txt` for Python test
+dependencies:
+
+1. `brew bundle`
+2. `pyenv install -s "$(cat .python-version)"`
+3. `pyenv local "$(cat .python-version)"`
+4. `python -m venv .venv`
+5. `.venv/bin/pip install -r requirements-dev.txt`
+
+For compatibility checks against another version, keep separate virtualenvs:
+
+- `PYENV_VERSION=<other-version> pyenv install -s <other-version>`
+- `PYENV_VERSION=<other-version> python -m venv .venv-<other-version>`
+- `.venv-<other-version>/bin/pip install -r requirements-dev.txt`
+
 ## License
 
 [Apache-2.0](LICENSE).

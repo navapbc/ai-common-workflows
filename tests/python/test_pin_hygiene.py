@@ -122,6 +122,7 @@ def test_this_repos_own_workflows_pin_every_action_by_sha():
     )
 
 
+
 # ── the instruction sync is the documented exception ───────────────────────
 # ACW_REF used to be required to be a SHA. It is now `main` on purpose: the
 # sync executes nothing (it copies Markdown), never pushes to a default

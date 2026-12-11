@@ -8,8 +8,27 @@ bats_require_minimum_version 1.5.0
 
 load 'helpers'
 
+setup_file() (
+  local template="${BATS_FILE_TMPDIR}/repo-template"
+  mkdir "${template}" || return
+  cd "${template}" || return
+  git init -qb main || return
+  git config user.email t@t || return
+  git config user.name t || return
+  mkdir -p src infra || return
+  echo "print('hi')" > src/app.py || return
+  git add -A || return
+  git commit -qm base || return
+  git update-ref refs/remotes/origin/main main || return
+  git checkout -qb feature || return
+  printf 'import os\napi_key = "AKIAIOSFODNN7EXAMPLE"\nprint(api_key)\n' > src/app.py || return
+  printf 'resource "aws_db_instance" "db" {\n  allocated_storage = 10\n}\n' > infra/rds.tf || return
+  git add -A || return
+  git commit -qm change || return
+)
+
 setup() {
-  REPO_ROOT="$(cd "${BATS_TEST_DIRNAME}/../.." && pwd)"
+  REPO_ROOT="$(cd "${BATS_TEST_DIRNAME}/../.." && pwd)" || return
   ENGINE="${REPO_ROOT}/engines/security-compliance-review/harness/ai-security-compliance-review"
   STUBS="${REPO_ROOT}/tests/stubs"
   FIX="${REPO_ROOT}/tests/fixtures"
@@ -19,23 +38,10 @@ setup() {
   unset GITHUB_TOKEN GH_TOKEN AI_REVIEW_PROVIDER AI_REVIEW_MODEL || true
   sanitize_endpoint_env
 
-  WORK="$(mktemp -d)"
-  cd "${WORK}"
-  git init -qb main
-  git config user.email t@t
-  git config user.name t
-  mkdir -p src infra
-  echo "print('hi')" > src/app.py
-  git add -A && git commit -qm base
-  git update-ref refs/remotes/origin/main main
-  git checkout -qb feature
-  printf 'import os\napi_key = "AKIAIOSFODNN7EXAMPLE"\nprint(api_key)\n' > src/app.py
-  printf 'resource "aws_db_instance" "db" {\n  allocated_storage = 10\n}\n' > infra/rds.tf
-  git add -A && git commit -qm change
-}
-
-teardown() {
-  rm -rf "${WORK}"
+  WORK="${BATS_TEST_TMPDIR}/repo"
+  mkdir "${WORK}" || return
+  cp -R "${BATS_FILE_TMPDIR}/repo-template/." "${WORK}" || return
+  cd "${WORK}" || return
 }
 
 write_review_response() {
