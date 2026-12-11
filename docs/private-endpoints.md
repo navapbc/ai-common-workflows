@@ -102,7 +102,7 @@ jobs:
         with:
           ref: "${{ github.event.pull_request.head.sha }}"
           persist-credentials: false
-      - uses: aws-actions/configure-aws-credentials@v4
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
         with:
           role-to-assume: arn:aws:iam::123456789012:role/ai-security-compliance-review
           aws-region: us-east-1
@@ -115,7 +115,9 @@ jobs:
 
 **Least privilege (imperative):** the IAM role should allow only
 `bedrock:InvokeModel` (+ `bedrock:InvokeModelWithResponseStream`) on the
-specific model ARN(s) — never `bedrock:*`. Assume it via OIDC (no long-lived
+specific model ARN(s) — never `bedrock:*`. A `us.`/`eu.`/`global.` model ID
+is a cross-region inference profile and needs both the profile ARN and the
+foundation-model ARN in each region it routes to. Assume it via OIDC (no long-lived
 keys) with a trust policy that pins your repo/ref. Full policy example in
 [security.md](security.md#the-llm-credential-bedrock--vertex--azure).
 
@@ -161,7 +163,7 @@ withCredentials([aws(credentialsId: 'aws-bedrock', ...)]) {
 ## Google Vertex AI (claude)
 
 ```yaml
-      - uses: google-github-actions/auth@v2
+      - uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2.1.13
         with:
           workload_identity_provider: projects/…/providers/…
           service_account: ai-security-compliance-review@project.iam.gserviceaccount.com

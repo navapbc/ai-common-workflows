@@ -69,6 +69,33 @@ def test_no_doc_or_example_pins_this_repo_by_tag_or_branch():
     )
 
 
+# Any `uses: owner/repo@<ref>` on a YAML step line, not just refs to this repo.
+# Anchored to the line start so prose like "`uses: org/repo@ref`" is ignored.
+ANY_USES_RE = re.compile(r"^\s*-?\s*uses:\s+([A-Za-z0-9_.-]+/[^\s@]+@[^\s\"'`#)\],]+)")
+
+
+def test_no_doc_or_example_pins_any_action_by_tag_or_branch():
+    """Every third-party action in a copy-paste snippet is pinned by SHA.
+
+    docs/security.md's pinning rule covers any action with a credential in scope, not just ours.
+    """
+    bad = []
+    for p, n, ref_with_action, line in _scan(ANY_USES_RE):
+        ref = ref_with_action.rsplit("@", 1)[1]
+        if not SHA_RE.match(ref) and ref not in PLACEHOLDERS:
+            bad.append((p, n, ref_with_action, line))
+    assert not bad, "mutable refs to third-party actions (use a 40-char SHA):\n" + "\n".join(
+        f"  {p}:{n}  {ref}\n    {line}" for p, n, ref, line in bad
+    )
+
+
+def test_the_any_action_scan_sees_third_party_actions():
+    # The regex must match more than this repo's own refs, or the test above
+    # is the one before it with a different name.
+    found = {ref.split("@", 1)[0] for _, _, ref, _ in _scan(ANY_USES_RE)}
+    assert any(not a.startswith("navapbc/ai-common-workflows") for a in found), found
+
+
 # ── the instruction sync is the documented exception ───────────────────────
 # ACW_REF used to be required to be a SHA. It is now `main` on purpose: the
 # sync executes nothing (it copies Markdown), never pushes to a default

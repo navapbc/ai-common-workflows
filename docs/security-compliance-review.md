@@ -149,7 +149,7 @@ instead](#run-it-alongside-your-scanners-not-instead-of-them).
 Bedrock is three extra lines — and the diff never leaves your AWS boundary:
 
 ```yaml
-      - uses: aws-actions/configure-aws-credentials@v4
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
         with: { role-to-assume: arn:aws:iam::…:role/ai-security-compliance-review, aws-region: us-east-1 }
       - uses: navapbc/ai-common-workflows/workflows/security-compliance-review@<commit-sha> # v1.0.0
         with:
@@ -228,8 +228,8 @@ it never replaces or weakens the floor:
 ```yaml
         with:
           profile: base       # default — floor only, no agency overlay
-        # profile: cms-ars-5.1    # adds CMS ARS 5.1 / NIST SP 800-53 Rev 5 citations + CMS/HIPAA checks
-        # profile: ./my-org-profile   # bring your own — additions only, layered the same way
+        # profile: base,cms-ars-5.1       # adds CMS ARS 5.1 / NIST SP 800-53 Rev 5 citations + CMS/HIPAA checks
+        # profile: base,./my-org-profile  # bring your own — additions only, layered the same way
 ```
 
 Same knob on the Jenkins step (`profile:`) and per-subscriber for the Copilot

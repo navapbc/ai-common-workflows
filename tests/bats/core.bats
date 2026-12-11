@@ -113,6 +113,23 @@ report
   [ "$status" -eq 2 ]
 }
 
+@test "changed_files fails when git diff fails instead of returning an empty list" {
+  # A bad base ref used to come back as "no files changed" with status 0,
+  # so callers reported no IaC / nothing to review instead of an error.
+  local repo
+  repo="$(mktemp -d "${BATS_TEST_TMPDIR}/repo.XXXXXX")"
+  git -C "${repo}" init -q
+  git -C "${repo}" -c user.name=t -c user.email=t@t commit -q --allow-empty -m init
+  cd "${repo}"
+  unset AI_REVIEW_SCOPE_PATHS
+  export AI_REVIEW_AGAINST="no-such-ref"
+  run ai_review::changed_files
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"Could not list changed files"* ]]
+  run ai_review::diff_has_iac
+  [ "$status" -eq 2 ]
+}
+
 # ── adjudication_mode ───────────────────────────────────────────────────────
 
 @test "adjudication_mode defaults to off" {

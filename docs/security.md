@@ -89,14 +89,43 @@ Scope the model credential to *invoking the one model*, not to the service.
   specific model ARN(s) you use — never `bedrock:*` or `*`. Assume it via
   **GitHub OIDC** (no long-lived keys) with a trust policy whose condition
   pins your repo and ref, e.g. `token.actions.githubusercontent.com:sub` =
-  `repo:ORG/REPO:ref:refs/heads/main`. Example policy:
+  `repo:ORG/REPO:ref:refs/heads/main`.
+
+  A model ID starting with `us.`, `eu.` or `global.` (such as the
+  `us.anthropic.claude-sonnet-4-5-20250929-v1:0` the examples use) is a
+  **cross-region inference profile**, not a foundation model. AWS requires
+  the policy to allow *both* the inference-profile ARN in your account and
+  the underlying foundation-model ARN in every region the profile can route
+  to, or the call fails with `AccessDeniedException`
+  ([AWS docs](https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-prereq.html)).
+  The second statement's `Condition` keeps the foundation models reachable
+  only through that profile. Example policy for the examples' model:
   ```json
   {
-    "Effect": "Allow",
-    "Action": ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
-    "Resource": "arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-*"
+    "Version": "2012-10-17",
+    "Statement": [
+      {
+        "Effect": "Allow",
+        "Action": ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
+        "Resource": "arn:aws:bedrock:us-east-1:123456789012:inference-profile/us.anthropic.claude-sonnet-4-5-20250929-v1:0"
+      },
+      {
+        "Effect": "Allow",
+        "Action": ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
+        "Resource": "arn:aws:bedrock:*::foundation-model/anthropic.claude-sonnet-4-5-20250929-v1:0",
+        "Condition": {
+          "StringLike": {
+            "bedrock:InferenceProfileArn": "arn:aws:bedrock:us-east-1:123456789012:inference-profile/us.anthropic.claude-sonnet-4-5-20250929-v1:0"
+          }
+        }
+      }
+    ]
   }
   ```
+  Replace the account ID, region and model ID with yours. A plain
+  `anthropic.…` model ID (no region prefix) is a single-region foundation
+  model and needs only the second statement, without the `Condition` and
+  with your region in place of `*`.
 - **Vertex:** grant the workload-identity service account only the
   **Vertex AI User** role (or a custom role with just
   `aiplatform.endpoints.predict`), scoped to the project — not Editor/Owner.

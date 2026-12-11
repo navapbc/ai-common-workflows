@@ -58,32 +58,32 @@ Total in scope: **126 files** (138 tracked outside `jenkins-plugin/`, minus 12 e
 
 ## Priority 4 — Consumer examples (what adopters copy)
 
-- [ ] examples/workflows/ai-security-compliance-review.yml
-- [ ] examples/workflows/ai-security-compliance-review-azure.yml
-- [ ] examples/workflows/ai-security-compliance-review-bedrock.yml
-- [ ] examples/workflows/ai-security-compliance-review-gating.yml
-- [ ] examples/workflows/ai-security-compliance-review-manual.yml
+- [X] examples/workflows/ai-security-compliance-review.yml
+- [X] examples/workflows/ai-security-compliance-review-azure.yml
+- [X] examples/workflows/ai-security-compliance-review-bedrock.yml
+- [X] examples/workflows/ai-security-compliance-review-gating.yml
+- [X] examples/workflows/ai-security-compliance-review-manual.yml
 
 ## Priority 5 — Documentation
 
-- [ ] README.md
-- [ ] SECURITY.md
-- [ ] CLAUDE.md
-- [ ] CHANGELOG.md
-- [ ] docs/adding-workflows.md
-- [ ] docs/architecture.md
-- [ ] docs/codebase-audit.md
-- [ ] docs/copilot-instructions.md
-- [ ] docs/copilot-review-setup.md
-- [ ] docs/github-action.md
-- [ ] docs/private-endpoints.md
-- [ ] docs/profiles.md
-- [ ] docs/releasing.md
-- [ ] docs/security-compliance-review.md
-- [ ] docs/security.md
-- [ ] docs/adr/README.md
-- [ ] docs/adr/0001-distribute-the-audit-via-homebrew.md
-- [ ] docs/adr/0002-remove-the-experimental-egress-sandbox.md
+- [X] README.md
+- [X] SECURITY.md
+- [X] CLAUDE.md
+- [X] CHANGELOG.md
+- [X] docs/adding-workflows.md
+- [X] docs/architecture.md
+- [X] docs/codebase-audit.md
+- [X] docs/copilot-instructions.md
+- [X] docs/copilot-review-setup.md
+- [X] docs/github-action.md
+- [X] docs/private-endpoints.md
+- [X] docs/profiles.md
+- [X] docs/releasing.md
+- [X] docs/security-compliance-review.md
+- [X] docs/security.md
+- [X] docs/adr/README.md
+- [X] docs/adr/0001-distribute-the-audit-via-homebrew.md
+- [X] docs/adr/0002-remove-the-experimental-egress-sandbox.md
 
 ## Priority 6 — Repo config / CI
 
