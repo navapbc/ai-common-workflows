@@ -1,0 +1,35 @@
+# Agents
+
+Agent definitions for Claude Code. A definition is one Markdown file that fixes an agent's instructions, the tools it may use and the skills it starts with, so that every engineer and every coding session starts the same agent and nobody improvises its brief.
+
+| Agent | What it does |
+|---|---|
+| [testing-agent](testing-agent.md) | Writes the tests for one change from its ticket, as an agent that did not write the code. It works from the [test-generation](../skills/test-generation/SKILL.md) and [good-test-rubric](../skills/good-test-rubric/SKILL.md) skills. |
+
+## Install
+
+1. Copy the definition into your agents directory. For Claude Code that is `~/.claude/agents/` for every project, or `.claude/agents/` inside one repo.
+2. Install the skills it names, as [skills/README.md](../skills/README.md#install) says. A skill that is not installed is not loaded.
+
+How the skills reach the agent depends on how it is started. Checked with Claude Code 2.1.348: a sub-agent starts with the full text of the skills its `skills` field names. A session started with `--agent` starts with only their names and descriptions, so the definition tells the agent to load both before anything else.
+
+Pin to a commit, as for everything else in this repo.
+
+## Start the testing agent
+
+There are two ways. Which one a change needs depends on how much is at stake if the change is wrong.
+
+| Way | How | Use it for |
+|---|---|---|
+| **A separate session** | The engineer runs `claude --agent testing-agent` in the repo and gives it the ticket. | A high-risk change. No coding agent writes the task message or relays the result. |
+| **A sub-agent** | A coding session delegates to `testing-agent`. The sub-agent starts with a fresh context, not a copy of the coding session's conversation. | A low or medium-risk change, where a shorter loop matters more. |
+
+In both, give the agent the ticket key or file, and the base branch or commit the change is compared with. Do not describe how the change works: the agent takes its expected results from the ticket, and a description of the code would lead it to test what the code does.
+
+When the testing agent runs as a sub-agent, the coding session still writes the task message and receives the report. Read both. The definition tells the agent to ignore a description of the implementation and to give each finding in full, so that the coding session can pass the report on as written.
+
+## What the definition does not fix
+
+- **The model.** The definition names none, so the agent runs on the session's model. Pin one in your own copy if your team needs every run to use the same model.
+- **Who may edit tests.** The definition lets this agent write test files. Refusing every other agent is the job of the [protect-tests hook](../hooks/protect-tests/README.md).
+- **Other tools.** These files are for Claude Code. Another agent tool needs its own form of the definition.
