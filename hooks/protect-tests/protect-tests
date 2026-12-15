@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""A Claude Code PreToolUse hook that refuses a file edit under a protected path unless the
+calling agent is the one allowed to change those files.
+
+Usage, as the hook's command:
+    protect-tests --allow-agent testing-agent --protect 'src/test/**'
+
+Reads the hook's JSON from stdin. Exits 0 to let the tool call go ahead, and 2 to refuse it with the
+reason on stderr, which Claude Code gives to the agent.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import sys
+
+# The tools that write a file at a path given in their input. A shell command that writes a file
+# does not pass through here: see the README for what that leaves open.
+_EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
+_PATH_KEYS = ("file_path", "notebook_path")
+_REFUSE = 2
+
+
+def pattern_to_regex(pattern: str) -> re.Pattern[str]:
+    """Translates a path pattern: `**` matches across folders, `*` and `?` within one name.
+    A leading `**/` also matches at the root, so `**/src/test/**` covers `src/test` itself."""
+    out = []
+    i = 0
+    while i < len(pattern):
+        if pattern.startswith("**/", i):
+            out.append("(?:.*/)?")
+            i += 3
+        elif pattern.startswith("**", i):
+            out.append(".*")
+            i += 2
+        elif pattern[i] == "*":
+            out.append("[^/]*")
+            i += 1
+        elif pattern[i] == "?":
+            out.append("[^/]")
+            i += 1
+        else:
+            out.append(re.escape(pattern[i]))
+            i += 1
+    return re.compile("".join(out) + r"\Z")
+
+
+def relative_to_root(path: str, cwd: str, root: str) -> str | None:
+    """The path relative to the project root, with `/` separators, or None when it lies outside.
+    Symbolic links and `..` are resolved first, so a path cannot reach a protected folder under
+    another name."""
+    absolute = path if os.path.isabs(path) else os.path.join(cwd or root, path)
+    resolved = os.path.realpath(absolute)
+    resolved_root = os.path.realpath(root)
+    try:
+        relative = os.path.relpath(resolved, resolved_root)
+    except ValueError:
+        return None
+    if relative == os.pardir or relative.startswith(os.pardir + os.sep):
+        return None
+    return relative.replace(os.sep, "/")
+
+
+def refusal(data: dict, patterns: list[str], allow_agent: str, root: str) -> str | None:
+    """The reason to refuse this tool call, or None when it goes ahead."""
+    if data.get("tool_name") not in _EDIT_TOOLS:
+        return None
+    tool_input = data.get("tool_input")
+    if not isinstance(tool_input, dict):
+        return None
+    path = next((tool_input[key] for key in _PATH_KEYS if isinstance(tool_input.get(key), str)), None)
+    if not path:
+        return None
+    cwd = data.get("cwd") if isinstance(data.get("cwd"), str) else ""
+    relative = relative_to_root(path, cwd, root or cwd)
+    if relative is None:
+        return None
+    if not any(pattern_to_regex(pattern).match(relative) for pattern in patterns):
+        return None
+    # A plain session sends no agent_type. A sub-agent, and a session started with --agent, send
+    # the agent's name.
+    if data.get("agent_type") == allow_agent:
+        return None
+    return (
+        f"Refused: {relative} is a protected test file, and only the agent '{allow_agent}' may "
+        "change it. If a test fails, fix the code. If the test itself is wrong, stop and report "
+        f"that to the person you work for, so that '{allow_agent}' or a person changes it. "
+        "Do not change this file another way, such as a shell command."
+    )
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(prog="protect-tests", description=__doc__.split("\n\n")[0])
+    parser.add_argument("--allow-agent", required=True, help="name of the agent that may change the protected files")
+    parser.add_argument(
+        "--protect",
+        action="append",
+        required=True,
+        metavar="PATTERN",
+        help="path pattern relative to the project root, such as 'src/test/**'; repeat for more",
+    )
+    options = parser.parse_args(argv)
+    try:
+        data = json.loads(sys.stdin.read())
+    except (ValueError, OSError):
+        data = None
+    if not isinstance(data, dict):
+        # A hook that cannot read its input must not stop every edit of the session.
+        sys.stderr.write("protect-tests: the hook input is not a JSON object; the tool call goes ahead\n")
+        return 0
+    root = os.environ.get("CLAUDE_PROJECT_DIR", "")
+    reason = refusal(data, options.protect, options.allow_agent, root)
+    if reason is None:
+        return 0
+    sys.stderr.write(reason + "\n")
+    return _REFUSE
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
