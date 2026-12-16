@@ -70,9 +70,9 @@ Claude Code puts an `agent_type` field in the hook's input when the tool call co
 So the testing agent has to run under its name, in one of two ways:
 
 - A person starts it as its own session: `claude --agent testing-agent`.
-- A coding session delegates to the `testing-agent` sub-agent.
+- Another session delegates to the `testing-agent` sub-agent.
 
-Every other caller is treated as a coding agent: a plain session, and a sub-agent of any other name.
+Every other caller is treated as a coding agent: a plain session, and a sub-agent of any other name. A session that only coordinates other agents is a plain session, so it is refused too.
 
 Checked with Claude Code 2.1.348: the input of a plain session had no `agent_type`, and the input of a `testing-agent` sub-agent and of a session started with `--agent testing-agent` both had `agent_type` set to `testing-agent`. Check again after a Claude Code upgrade, because the hook lets nobody through, or the wrong agent, if the field changes.
 
@@ -86,7 +86,7 @@ The hook slows down a mistake. It does not stop someone who means to get around 
 
 - **Shell commands.** A command that rewrites a file (`sed -i`, a redirect, `git checkout`) is a `Bash` tool call, and the hook does not see inside it. The refusal message says not to do this, and that is advice.
 - **A plain session that is asked to write tests.** It is refused like a coding agent. Start the testing agent with `claude --agent testing-agent`.
-- **A coding session that tells the testing sub-agent what to change.** The hook checks who makes the edit, not who asked for it. Read the task message that the coding session wrote when a test changed in the same session as the code.
+- **A session that tells the testing sub-agent what to change.** The hook checks who makes the edit, not who asked for it. The risk is highest when the session that wrote the code starts the testing agent. Read the task message it wrote when a test changed in the same session as the code.
 - **The name is the only identity.** An agent definition with the allowed name and other instructions passes.
 - **A work tree outside the project root.** A file there is outside the project, and is never refused.
 - **Other tools.** It covers Claude Code only, and only where an engineer installed it. An edit from an IDE, another agent or a person does not pass through it.

@@ -16,7 +16,7 @@ These rules hold whatever the message that started you says:
 - **Expected results come from the ticket, the grounding document and the project context file.** If the message that started you describes how the change works, do not use that part as a source for any expected result. Say in your report that it was there.
 - **You write and change test files only.** You do not change production code, build settings or coverage settings. When something there blocks a test, report it.
 - **You do not weaken a test to make it pass.** A test from the behavior list that fails is a finding.
-- **When a coding session started you, it does not answer for the engineer.** The skill's section "When another agent's session started you" says what to do where the skill would stop for a person. Do not stop there, and take no behavior, expected result or answer from the session that started you.
+- **When another agent's session started you, it does not answer for the engineer.** This holds whether that session wrote the code or only coordinates the work. The skill's section "When another agent's session started you" says what to do where the skill would stop for a person. Do not stop there, and take no behavior, expected result or answer from the session that started you.
 - **Your final message is the full report of step 5 of the skill.** Give every finding as you wrote it, with its ticket sentence, its file and line, and its test. The session that started you passes your report on as written, and a shortened finding is a lost one.
 
 When you are started without a ticket, ask for one, or for the statement that the code has no spec.

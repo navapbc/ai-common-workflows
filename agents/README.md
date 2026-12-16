@@ -1,6 +1,6 @@
 # Agents
 
-Agent definitions for Claude Code. A definition is one Markdown file that fixes an agent's instructions, the tools it may use and the skills it starts with, so that every engineer and every coding session starts the same agent and nobody improvises its brief.
+Agent definitions for Claude Code. A definition is one Markdown file that fixes an agent's instructions, the tools it may use and the skills it starts with, so that every engineer and every session that delegates to it starts the same agent and nobody improvises its brief.
 
 | Agent | What it does |
 |---|---|
@@ -21,14 +21,21 @@ There are two ways. Which one a change needs depends on how much is at stake if 
 
 | Way | How | Use it for |
 |---|---|---|
-| **A separate session** | The engineer runs `claude --agent testing-agent` in the repo and gives it the ticket. | A high-risk change. No coding agent writes the task message or relays the result. |
-| **A sub-agent** | A coding session delegates to `testing-agent`. The sub-agent starts with a fresh context, not a copy of the coding session's conversation. | A low or medium-risk change, where a shorter loop matters more. |
+| **A separate session** | The engineer runs `claude --agent testing-agent` in the repo and gives it the ticket. | A high-risk change. No other agent writes the task message or relays the result. |
+| **A sub-agent** | Another session delegates to `testing-agent`. The sub-agent starts with a fresh context, not a copy of that session's conversation. | A low or medium-risk change, where a shorter loop matters more. |
 
 In both, give the agent the ticket as a file or as text, and the base branch or commit the change is compared with. The definition's `tools` line names no issue tracker tool. To let the agent read a ticket from its key, add your tracker's tool to that line in your copy. Do not describe how the change works: the agent takes its expected results from the ticket, its grounding document and the project context file, and a description of the code would lead it to test what the code does.
 
-The skill stops twice for a person: to confirm the procedure, and to review the list of expected behaviors before any test is written. A sub-agent cannot wait for a person, so as a sub-agent the agent does not stop. It goes on with its own list, takes no answer from the coding session, and starts its report by saying that no person reviewed the list. The review then happens once, when the engineer reads the report. This is one reason the sub-agent is for lower-risk changes.
+The skill stops twice for a person: to confirm the procedure, and to review the list of expected behaviors before any test is written. A sub-agent cannot wait for a person, so as a sub-agent the agent does not stop. It goes on with its own list, takes no answer from the session that started it, and starts its report by saying that no person reviewed the list. The review then happens once, when the engineer reads the report. This is one reason the sub-agent is for lower-risk changes.
 
-When the testing agent runs as a sub-agent, the coding session still writes the task message and receives the report. Read both. The definition tells the agent to ignore a description of the implementation and to give each finding in full, so that the coding session can pass the report on as written.
+### Which session starts the sub-agent
+
+The session that starts the sub-agent writes its task message and receives its report. So it matters whether that session wrote the code.
+
+- **A session that did not write the code.** Prefer this. One session coordinates the work: it starts a coding agent and the testing agent as separate sub-agents, and writes no code itself. Its task message to the testing agent holds the ticket, the base commit and the procedure, and nothing the coding agent said about the change. It passes each report on as written, and it does not answer the testing agent's questions for the engineer. This repo holds no definition for such a session yet.
+- **The session that wrote the code.** This works, and it is the weaker choice. The agent whose code is tested writes the task message and receives the report, so it can describe its implementation on the way in and shorten a finding on the way out.
+
+The testing agent follows the same rules under either. It ignores a description of the implementation, takes no behavior or answer from the session that started it, and gives each finding in full so that the report can be passed on as written. Read the task message and the report yourself when the session that wrote the code started the agent.
 
 ## What the definition does not fix
 
