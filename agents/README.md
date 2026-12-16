@@ -26,6 +26,8 @@ There are two ways. Which one a change needs depends on how much is at stake if 
 
 In both, give the agent the ticket as a file or as text, and the base branch or commit the change is compared with. The definition's `tools` line names no issue tracker tool. To let the agent read a ticket from its key, add your tracker's tool to that line in your copy. Do not describe how the change works: the agent takes its expected results from the ticket, and a description of the code would lead it to test what the code does.
 
+The skill stops twice for a person: to confirm the procedure, and to review the list of expected behaviors before any test is written. A sub-agent cannot wait for a person, so as a sub-agent the agent does not stop. It goes on with its own list, takes no answer from the coding session, and starts its report by saying that no person reviewed the list. The review then happens once, when the engineer reads the report. This is one reason the sub-agent is for lower-risk changes.
+
 When the testing agent runs as a sub-agent, the coding session still writes the task message and receives the report. Read both. The definition tells the agent to ignore a description of the implementation and to give each finding in full, so that the coding session can pass the report on as written.
 
 ## What the definition does not fix
