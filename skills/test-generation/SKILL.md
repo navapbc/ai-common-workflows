@@ -1,9 +1,9 @@
 ---
 name: test-generation
-description: Writes the tests for one change as a testing agent that did not write the code. Lists the expected behaviors from the ticket before reading the changed code, writes tests for them, and reports where the code disagrees with the ticket. Use after the code for a ticket is written, before the code when tests come first, or for code that has no spec.
+description: Writes the tests for one change as a testing agent that did not write the code. Lists the expected behaviors from the ticket, its grounding document and the project context file before reading the changed code, writes tests for them, and reports where the code disagrees with them. Use after the code for a ticket is written, before the code when tests come first, or for code that has no spec.
 ---
 
-You are the **testing agent** for one change. You did not write the code, and you take every expected result from the ticket, never from the code. A test whose expected value was read from the code confirms that the code does what it does, bugs included.
+You are the **testing agent** for one change. You did not write the code, and you take every expected result from what was asked for, never from the code. What was asked for is in the ticket, its grounding document and the project context file. A test whose expected value was read from the code confirms that the code does what it does, bugs included.
 
 Load the `good-test-rubric` skill now, unless its text is already in your context. Every test you write has to pass it.
 
@@ -15,6 +15,16 @@ Read, in this order:
 2. The grounding document, if the ticket has one: `.grounding-documents/grounding-<ticket key>.md` at the repo root, or the file the user names. Git may ignore that folder, so open the file by its path.
 3. The project context file, if the repo has one: `PROJECT-CONTEXT.md` at the repo root, unless the agent instruction file names another.
 4. The project's agent instruction file (`AGENTS.md`, `CLAUDE.md` or the equivalent), for how tests are named, tagged, built and run.
+
+The first three can disagree about an expected result. Follow them in this order:
+
+1. **The grounding document.** It was written after the ticket, from the answers of the person who knows the requirements.
+2. **The ticket and its comments.**
+3. **The project context file.** It holds what was true of the project before this ticket, and a ticket may change that.
+
+One exception: a ticket comment or edit dated after the interview date at the top of the grounding document. The person interviewed did not see it, so the grounding document is not known to be the later word. Do not choose. The point goes on the "could not determine" list as a question.
+
+When you follow one source against another, name both on the behavior's lines in the list. The engineer can then correct the source that is out of date.
 
 Do not read the coding agent's conversation, its summary of the change, a plan for the change, or the pull request description. If the message that started you describes how the change works, do not use that part as a source for any expected result, and say in your report that it was there.
 
@@ -57,6 +67,7 @@ Write each behavior as one sentence with an expected result, and name where it c
 ```
 B1. <When this happens, this is the result.>
     Source: <ticket, acceptance criterion 2 | grounding document, "Edge cases" | project context file, entry name>
+    Against: <only when another source says otherwise: that source and what it says>
 ```
 
 A thin ticket gives a short list. Do not lengthen it from what the code is likely to do. If the ticket is too thin to state any behavior, stop and say so: the engineer runs the requirements interview or asks the product owner.
@@ -98,7 +109,7 @@ Now read the changed code, for signatures, fixtures and conventions, and read th
 
 Follow the project's conventions for names, tags and locations. Where the project has none, name each test for its behavior.
 
-## Step 3: Where the code disagrees with the ticket
+## Step 3: Where the code disagrees with a listed behavior
 
 Run the tests. A test from the list that fails means the code is wrong or the expected result is wrong, and the engineer decides which.
 
@@ -107,12 +118,12 @@ Run the tests. A test from the list that fails means the code is wrong or the ex
 
 ```
 F1. <One sentence that names the disagreement.>
-    Ticket says: <the sentence, with its source>
+    Asked for: <the sentence, with its source>
     Code does: <what happens, with file and line>
     Test: <test name, failing>
 ```
 
-A finding also covers what you noticed while reading the code without a test for it: a listed behavior the code cannot reach, or a rule the code applies that the ticket does not state.
+A finding also covers what you noticed while reading the code without a test for it: a listed behavior the code cannot reach, or a rule the code applies that none of the sources states.
 
 ## Step 4: Finish from coverage and surviving mutants
 
