@@ -53,6 +53,16 @@ The hook is opt-in. It needs `python3`, 3.9 or later, and nothing else.
 
 The project root is `CLAUDE_PROJECT_DIR`, which Claude Code sets for a hook, and the session's working directory when it is not set. A file outside the project root is never refused.
 
+Two things about how a path is matched:
+
+- **Git work trees under the project root.** A work tree such as `.claude/worktrees/<name>` is a second copy of the project. A file in it is also matched from the work tree's own root, so `src/test/**` holds there too.
+- **Letter case.** Where the file system treats `src/test` and `SRC/Test` as one folder, as macOS and Windows do by default, the match ignores letter case.
+
+## When the hook itself fails
+
+- **Wrong arguments in the hook's command.** The hook cannot tell what to protect, so it refuses every file edit and says that the command in the settings has to be corrected. A guard that let every edit through would look like one that works.
+- **Input it cannot read, or an error inside the script.** The tool call goes ahead. Claude Code treats every exit code other than 2 as a hook error that does not stop the call.
+
 ## How it tells the agents apart
 
 Claude Code puts an `agent_type` field in the hook's input when the tool call comes from a sub-agent, or from a session that was started with `claude --agent <name>`. The field holds the agent's name. A plain session sends no such field.
@@ -78,6 +88,7 @@ The hook slows down a mistake. It does not stop someone who means to get around 
 - **A plain session that is asked to write tests.** It is refused like a coding agent. Start the testing agent with `claude --agent testing-agent`.
 - **A coding session that tells the testing sub-agent what to change.** The hook checks who makes the edit, not who asked for it. Read the task message that the coding session wrote when a test changed in the same session as the code.
 - **The name is the only identity.** An agent definition with the allowed name and other instructions passes.
+- **A work tree outside the project root.** A file there is outside the project, and is never refused.
 - **Other tools.** It covers Claude Code only, and only where an engineer installed it. An edit from an IDE, another agent or a person does not pass through it.
 - **Refactors that change a signature.** A coding agent that renames a method cannot update the tests that call it. It has to stop and hand them to the testing agent.
 

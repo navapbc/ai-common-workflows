@@ -59,6 +59,11 @@ def test_lets_the_allowed_agent_edit_a_test_file(project):
     assert result.stderr == ""
 
 
+@pytest.mark.parametrize("tool", ["Edit", "Write", "MultiEdit"])
+def test_refuses_each_file_edit_tool(project, tool):
+    assert run_hook(project, call(project, tool, "src/test/java/A.java")).returncode == REFUSE
+
+
 def test_refuses_another_named_agent(project):
     result = run_hook(project, call(project, "Edit", "src/test/java/A.java", agent_type="Explore"))
     assert result.returncode == REFUSE
@@ -98,6 +103,41 @@ def test_matches_through_a_symbolic_link_to_the_test_tree(project):
     assert result.returncode == REFUSE
 
 
+def test_matches_a_path_spelled_in_another_letter_case_where_the_file_system_ignores_case(project):
+    if not (project / "SRC").exists():
+        pytest.skip("this file system tells letter case apart, so the other spelling is another file")
+    result = run_hook(project, call(project, "Edit", "SRC/Test/java/A.java"))
+    assert result.returncode == REFUSE
+
+
+def test_keeps_letter_case_apart_where_the_file_system_does(project):
+    if (project / "SRC").exists():
+        pytest.skip("this file system ignores letter case")
+    result = run_hook(project, call(project, "Write", "SRC/Test/java/A.java"))
+    assert result.returncode == ALLOW
+
+
+@pytest.mark.parametrize("git_entry", ["file", "folder"])
+def test_matches_a_test_file_in_a_git_work_tree_under_the_project(project, git_entry):
+    work_tree = project / ".claude" / "worktrees" / "fix"
+    (work_tree / "src" / "test" / "java").mkdir(parents=True)
+    if git_entry == "file":
+        (work_tree / ".git").write_text("gitdir: elsewhere\n")
+    else:
+        (work_tree / ".git").mkdir()
+    path = str(work_tree / "src" / "test" / "java" / "A.java")
+    result = run_hook(project, call(project, "Edit", path, cwd=work_tree))
+    assert result.returncode == REFUSE
+    assert "src/test/java/A.java" in result.stderr
+    assert run_hook(project, call(project, "Edit", str(work_tree / "src" / "main" / "A.java"))).returncode == ALLOW
+
+
+def test_a_nested_folder_that_is_no_git_work_tree_is_matched_from_the_project_root_only(project):
+    nested = project / "samples" / "src" / "test"
+    nested.mkdir(parents=True)
+    assert run_hook(project, call(project, "Edit", str(nested / "A.java"))).returncode == ALLOW
+
+
 def test_lets_a_path_outside_the_project_go_ahead(project, tmp_path_factory):
     outside = tmp_path_factory.mktemp("outside") / "src" / "test" / "A.java"
     result = run_hook(project, call(project, "Edit", str(outside)))
@@ -132,6 +172,22 @@ def test_lets_unreadable_input_go_ahead_with_a_warning(project, stdin):
     assert "not a JSON object" in result.stderr
 
 
+@pytest.mark.parametrize(
+    "args",
+    [
+        ("--allow-agent", "testing-agent", "--protect"),
+        ("--protect", "src/test/**"),
+        ("--allow-agent", "testing-agent"),
+        ("--allow-agent", "testing-agent", "--protect", "src/test/**", "--unknown"),
+    ],
+)
+def test_wrong_arguments_refuse_the_edit_and_say_what_to_correct(project, args):
+    result = run_hook(project, call(project, "Edit", "src/main/java/A.java"), args)
+    assert result.returncode == REFUSE
+    assert "wrong arguments" in result.stderr
+    assert "settings" in result.stderr
+
+
 def test_applies_every_protected_pattern(project):
     args = ("--allow-agent", "testing-agent", "--protect", "src/test/**", "--protect", "**/*.feature")
     assert run_hook(project, call(project, "Edit", "src/test/java/A.java"), args).returncode == REFUSE
@@ -144,6 +200,13 @@ def test_a_single_star_does_not_cross_a_folder(project):
     args = ("--allow-agent", "testing-agent", "--protect", "src/test/*")
     assert run_hook(project, call(project, "Write", "src/test/A.java"), args).returncode == REFUSE
     assert run_hook(project, call(project, "Edit", "src/test/java/A.java"), args).returncode == ALLOW
+
+
+def test_a_question_mark_matches_one_character_within_a_name(project):
+    args = ("--allow-agent", "testing-agent", "--protect", "src/test/A?.java")
+    assert run_hook(project, call(project, "Write", "src/test/AB.java"), args).returncode == REFUSE
+    assert run_hook(project, call(project, "Write", "src/test/A.java"), args).returncode == ALLOW
+    assert run_hook(project, call(project, "Write", "src/test/A/.java"), args).returncode == ALLOW
 
 
 def test_a_folder_whose_name_only_starts_like_the_protected_one_is_not_protected(project):

@@ -16,6 +16,7 @@ import json
 import os
 import re
 import sys
+import unicodedata
 
 # The tools that write a file at a path given in their input. A shell command that writes a file
 # does not pass through here: see the README for what that leaves open.
@@ -24,9 +25,10 @@ _PATH_KEYS = ("file_path", "notebook_path")
 _REFUSE = 2
 
 
-def pattern_to_regex(pattern: str) -> re.Pattern[str]:
+def pattern_to_regex(pattern: str, ignore_case: bool = False) -> re.Pattern[str]:
     """Translates a path pattern: `**` matches across folders, `*` and `?` within one name.
     A leading `**/` also matches at the root, so `**/src/test/**` covers `src/test` itself."""
+    pattern = unicodedata.normalize("NFC", pattern)
     out = []
     i = 0
     while i < len(pattern):
@@ -45,23 +47,43 @@ def pattern_to_regex(pattern: str) -> re.Pattern[str]:
         else:
             out.append(re.escape(pattern[i]))
             i += 1
-    return re.compile("".join(out) + r"\Z")
+    return re.compile("".join(out) + r"\Z", re.IGNORECASE if ignore_case else 0)
 
 
-def relative_to_root(path: str, cwd: str, root: str) -> str | None:
-    """The path relative to the project root, with `/` separators, or None when it lies outside.
-    Symbolic links and `..` are resolved first, so a path cannot reach a protected folder under
-    another name."""
+def ignores_case(folder: str) -> bool:
+    """Whether the file system holding this folder treats names that differ only in letter case
+    as one file, as the default file systems of macOS and Windows do."""
+    other_spelling = folder.swapcase()
+    if other_spelling == folder:
+        return False
+    try:
+        return os.path.samefile(folder, other_spelling)
+    except OSError:
+        return False
+
+
+def relative_paths(path: str, cwd: str, root: str) -> list[str]:
+    """The names a pattern is matched against, with `/` separators, or none when the path lies
+    outside the project root. The first is relative to the project root. Each further one is
+    relative to a git work tree nested under the root that holds the path, because a work tree
+    such as `.claude/worktrees/<name>` is a second copy of the project and `src/test/**` has to
+    hold inside it too. Symbolic links and `..` are resolved first, so a path cannot reach a
+    protected folder through them."""
     absolute = path if os.path.isabs(path) else os.path.join(cwd or root, path)
     resolved = os.path.realpath(absolute)
     resolved_root = os.path.realpath(root)
     try:
         relative = os.path.relpath(resolved, resolved_root)
     except ValueError:
-        return None
+        return []
     if relative == os.pardir or relative.startswith(os.pardir + os.sep):
-        return None
-    return relative.replace(os.sep, "/")
+        return []
+    parts = relative.split(os.sep)
+    names = [parts]
+    for depth in range(1, len(parts)):
+        if os.path.lexists(os.path.join(resolved_root, *parts[:depth], ".git")):
+            names.append(parts[depth:])
+    return [unicodedata.normalize("NFC", "/".join(name)) for name in names]
 
 
 def refusal(data: dict, patterns: list[str], allow_agent: str, root: str) -> str | None:
@@ -75,11 +97,15 @@ def refusal(data: dict, patterns: list[str], allow_agent: str, root: str) -> str
     if not path:
         return None
     cwd = data.get("cwd") if isinstance(data.get("cwd"), str) else ""
-    relative = relative_to_root(path, cwd, root or cwd)
-    if relative is None:
+    root = root or cwd
+    names = relative_paths(path, cwd, root)
+    if not names:
         return None
-    if not any(pattern_to_regex(pattern).match(relative) for pattern in patterns):
+    ignore_case = ignores_case(os.path.realpath(root))
+    regexes = [pattern_to_regex(pattern, ignore_case) for pattern in patterns]
+    if not any(regex.match(name) for name in names for regex in regexes):
         return None
+    relative = names[0]
     # A plain session sends no agent_type. A sub-agent, and a session started with --agent, send
     # the agent's name.
     if data.get("agent_type") == allow_agent:
@@ -92,8 +118,20 @@ def refusal(data: dict, patterns: list[str], allow_agent: str, root: str) -> str
     )
 
 
+class _Parser(argparse.ArgumentParser):
+    def error(self, message: str) -> None:
+        # With wrong arguments the hook cannot tell what to protect. Letting every edit through
+        # would look like a working guard, so it refuses until the command is corrected.
+        self.exit(
+            _REFUSE,
+            f"protect-tests: wrong arguments in the hook's command ({message}). Every file edit is "
+            "refused until the command in the Claude Code settings is corrected. Tell the person "
+            "you work for.\n",
+        )
+
+
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(prog="protect-tests", description=__doc__.split("\n\n")[0])
+    parser = _Parser(prog="protect-tests", description=__doc__.split("\n\n")[0])
     parser.add_argument("--allow-agent", required=True, help="name of the agent that may change the protected files")
     parser.add_argument(
         "--protect",
