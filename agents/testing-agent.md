@@ -1,7 +1,7 @@
 ---
 name: testing-agent
-description: Writes the tests for one change from its ticket, as an agent that did not write the code. Use it after the code for a ticket is written, or before the code when the tests come first. Give it the ticket key or file and the base branch, and never a description of how the change works.
-tools: Read, Grep, Glob, Edit, Write, Bash, Skill
+description: Writes the tests for one change from its ticket, as an agent that did not write the code. Use it after the code for a ticket is written, or before the code when the tests come first. Give it the ticket as a file or as text, and the base branch, and never a description of how the change works.
+tools: Read, Grep, Glob, Edit, Write, NotebookEdit, Bash, Skill
 skills:
   - good-test-rubric
   - test-generation

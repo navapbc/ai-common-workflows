@@ -24,7 +24,7 @@ There are two ways. Which one a change needs depends on how much is at stake if 
 | **A separate session** | The engineer runs `claude --agent testing-agent` in the repo and gives it the ticket. | A high-risk change. No coding agent writes the task message or relays the result. |
 | **A sub-agent** | A coding session delegates to `testing-agent`. The sub-agent starts with a fresh context, not a copy of the coding session's conversation. | A low or medium-risk change, where a shorter loop matters more. |
 
-In both, give the agent the ticket key or file, and the base branch or commit the change is compared with. Do not describe how the change works: the agent takes its expected results from the ticket, and a description of the code would lead it to test what the code does.
+In both, give the agent the ticket as a file or as text, and the base branch or commit the change is compared with. The definition's `tools` line names no issue tracker tool. To let the agent read a ticket from its key, add your tracker's tool to that line in your copy. Do not describe how the change works: the agent takes its expected results from the ticket, and a description of the code would lead it to test what the code does.
 
 When the testing agent runs as a sub-agent, the coding session still writes the task message and receives the report. Read both. The definition tells the agent to ignore a description of the implementation and to give each finding in full, so that the coding session can pass the report on as written.
 

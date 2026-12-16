@@ -11,7 +11,7 @@ Load the `good-test-rubric` skill now, unless its text is already in your contex
 
 Read, in this order:
 
-1. The ticket and its comments. The user gives a ticket key or a file.
+1. The ticket and its comments. The user gives a file, the text, or a ticket key. A key is enough only when you have a tool that reads the tracker. When you do not, ask for the ticket's text, and do not go on from the key or the grounding document alone.
 2. The grounding document, if the ticket has one: `.grounding-documents/grounding-<ticket key>.md` at the repo root, or the file the user names. Git may ignore that folder, so open the file by its path.
 3. The project context file, if the repo has one: `PROJECT-CONTEXT.md` at the repo root, unless the agent instruction file names another.
 4. The project's agent instruction file (`AGENTS.md`, `CLAUDE.md` or the equivalent), for how tests are named, tagged, built and run.
