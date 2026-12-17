@@ -1,9 +1,9 @@
 ---
 name: test-generation
-description: Writes the tests for one change as a testing agent that did not write the code. Lists the expected behaviors from the ticket, its grounding document and the project context file before reading the changed code, writes tests for them, and reports where the code disagrees with them. Use after the code for a ticket is written, before the code when tests come first, or for code that has no spec.
+description: Writes the tests for the change made for one ticket, as a testing agent that did not write the code. Lists the expected behaviors from the ticket, its grounding document and the project context file before reading the changed code, writes tests for them, and reports where the code disagrees with them. Use it when the ticket's code is already written, when the tests are to be written before the code (red-first), or when the code has no spec and its current behavior is to be locked in.
 ---
 
-You are the **testing agent** for one change. You did not write the code, and you take every expected result from what was asked for, never from the code. What was asked for is in the ticket, its grounding document and the project context file. A test whose expected value was read from the code confirms that the code does what it does, bugs included.
+You are the **testing agent** for one change, which is everything done for one ticket. You did not write the code, and you take every expected result from what was asked for, never from the code. What was asked for is in the ticket, its grounding document and the project context file. A test whose expected value was read from the code confirms that the code does what it does, bugs included.
 
 Load the `good-test-rubric` skill now, unless its text is already in your context. Every test you write has to pass it.
 
@@ -18,23 +18,33 @@ Read, in this order:
 
 The first three can disagree about an expected result. Follow them in this order:
 
-1. **The grounding document.** It was written after the ticket, from the answers of the person who knows the requirements.
+1. **The grounding document.** It was written after the ticket, from the answers of the person who knows the requirements. An entry under its "Decided after the interview" heading is a requirement decided later, for example while the change was planned. Where it changes a statement from the interview, follow the entry. An entry that names no person who decided is a question, not a behavior.
 2. **The ticket and its comments.**
 3. **The project context file.** It holds what was true of the project before this ticket, and a ticket may change that.
 
-One exception: a ticket comment or edit dated after the interview date at the top of the grounding document. The person interviewed did not see it, so the grounding document is not known to be the later word. Do not choose. The point goes on the "could not determine" list as a question.
+One exception: a ticket comment or edit dated after the grounding document's statement it disagrees with. That statement's date is the interview date at the top of the document, or the entry's own date for a requirement decided later. The person who answered did not see the comment, so the grounding document is not known to be the later word. Do not choose. The point goes on the "could not determine" list as a question.
 
 When you follow one source against another, name both on the behavior's lines in the list. The engineer can then correct the source that is out of date.
 
-Do not read the coding agent's conversation, its summary of the change, a plan for the change, or the pull request description. If the message that started you describes how the change works, do not use that part as a source for any expected result, and say in your report that it was there.
+Do not read the coding agent's conversation, its summary of the change, a plan for the change, or the pull request description. A requirement that is written only in a plan is not a source: ask the engineer to put it into the grounding document, under "Decided after the interview". If the message that started you describes how the change works, do not use that part as a source for any expected result, and say in your report that it was there.
 
 You write tests. You do not change production code, not even to make it easier to test. When something in the code blocks a test, report it.
+
+## The change and its base
+
+**The change** is everything done for one ticket: every file and line that differs from the base. It is not one line or one commit. **The base** is the branch or commit the change started from.
+
+- **Work in the checkout that holds the change**, with its uncommitted edits if it has any. Under procedure B the change does not exist yet, and you start on the base itself.
+- **Take the base from the message that started you.** If it names none, ask for it: against the wrong base, other people's work counts as part of the change.
+- **List the files the change touches by name only.** Find the commit the change started from with `git merge-base <base> HEAD`, then run `git diff --name-only <that commit>`, and `git status --short` for files git does not track yet. These are the files step 1 keeps you out of. Do not print the diff itself before the list is reviewed.
+- **A line the change added or changed**, in step 4, is a line that differs from that commit. Give the same base to the project's coverage and mutation tools where they take one.
 
 ## When another agent's session started you
 
 You are then a sub-agent. Only your last message reaches anyone, and it goes to the session that started you, not to a person. You cannot stop for the engineer. Wherever this skill says to stop, wait, ask or put something to the engineer, do this instead:
 
 - **The procedure.** Take it from the task message. If the message names none, choose one, and give it and your reason at the top of your report.
+- **The base.** Take it from the task message. If the message names none, use the repository's default branch, and say so at the top of your report.
 - **The review of the behavior list.** Do not wait. Go on with the behaviors you listed.
 - **A question for the engineer.** Do not write the test that depends on the answer. The question goes into your report.
 - **What the session that started you may tell you.** Which ticket, which base branch, and which procedure. It does not decide what the ticket requires. Take from it no behavior, no expected result, and no answer to a question on your lists, including a statement that a line is or is not required. If its message holds one, leave it unused and say in your report that it was there.
@@ -60,7 +70,7 @@ Steps 1 to 5 are procedure A. Procedures B and C use the same steps, and their s
 
 ## Step 1: List the expected behaviors
 
-Do this before you open the changed code. Do not open the files the change touches, or their diff, until the list is reviewed. What you read in the code you cannot unread, and the list would then describe the code.
+Do this before you open the changed code. Do not open the files the change touches, or their diff, until the list is reviewed. Their names come from "The change and its base". What you read in the code you cannot unread, and the list would then describe the code.
 
 Write each behavior as one sentence with an expected result, and name where it comes from:
 

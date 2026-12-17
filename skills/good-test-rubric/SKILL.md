@@ -60,7 +60,7 @@ A low-value test often sits on a behavior that needs a test. Deleting it leaves 
 
 ## Tests that lock in current behavior
 
-Code with no spec can still need tests, so that a later change is noticed. Such a test takes its expected result from the code on purpose, which mark 4 forbids for every other test. It is acceptable only when it carries the project's label for these tests, so that nobody reads it as proof that the behavior is correct. An unlabeled test whose expected value came from the code fails mark 4.
+Code with no spec can still need tests, so that a later change is noticed. Such a test takes its expected result from the code on purpose, which mark 4 forbids for every other test. It is acceptable only when it carries the project's label for these tests, or the tag `characterization` where the project names none, so that nobody reads it as proof that the behavior is correct. An unlabeled test whose expected value came from the code fails mark 4.
 
 ## What comes from the project, not from this rubric
 

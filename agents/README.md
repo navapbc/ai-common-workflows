@@ -4,7 +4,7 @@ Agent definitions for Claude Code. A definition is one Markdown file that fixes 
 
 | Agent | What it does |
 |---|---|
-| [testing-agent](testing-agent.md) | Writes the tests for one change from its ticket, as an agent that did not write the code. It works from the [test-generation](../skills/test-generation/SKILL.md) and [good-test-rubric](../skills/good-test-rubric/SKILL.md) skills. |
+| [testing-agent](testing-agent.md) | Writes the tests for the change made for one ticket, as an agent that did not write the code. It works from the [test-generation](../skills/test-generation/SKILL.md) and [good-test-rubric](../skills/good-test-rubric/SKILL.md) skills. |
 
 ## Install
 
@@ -24,7 +24,11 @@ There are two ways. Which one a change needs depends on how much is at stake if 
 | **A separate session** | The engineer runs `claude --agent testing-agent` in the repo and gives it the ticket. | A high-risk change. No other agent writes the task message or relays the result. |
 | **A sub-agent** | Another session delegates to `testing-agent`. The sub-agent starts with a fresh context, not a copy of that session's conversation. | A low or medium-risk change, where a shorter loop matters more. |
 
-In both, give the agent the ticket as a file or as text, and the base branch or commit the change is compared with. The definition's `tools` line names no issue tracker tool. To let the agent read a ticket from its key, add your tracker's tool to that line in your copy. Do not describe how the change works: the agent takes its expected results from the ticket, its grounding document and the project context file, and a description of the code would lead it to test what the code does.
+In both, start the agent in the checkout that holds the change: the code is written there, committed or not. Tests that come before the code (red-first) are the one exception, and there the agent starts before the change exists. A change is everything done for one ticket, not one line or one commit.
+
+Give the agent the ticket as a file or as text, and the base: the branch or commit the change started from. The agent uses the base to find the files and lines the change touches. It stays out of those files until its list of expected behaviors is reviewed, and it later checks coverage and surviving mutants on those lines. The definition's `tools` line names no issue tracker tool. To let the agent read a ticket from its key, add your tracker's tool to that line in your copy.
+
+Do not describe how the change works: the agent takes its expected results from the ticket, its grounding document and the project context file, and a description of the code would lead it to test what the code does. It reads no plan either. A requirement decided after the grounding interview, for example while the change was planned, goes into the grounding document under ["Decided after the interview"](../skills/grounding-interview/GROUNDING-DOCUMENT.md), where the agent reads it.
 
 The skill stops twice for a person: to confirm the procedure, and to review the list of expected behaviors before any test is written. A sub-agent cannot wait for a person, so as a sub-agent the agent does not stop. It goes on with its own list, takes no answer from the session that started it, and starts its report by saying that no person reviewed the list. The review then happens once, when the engineer reads the report. This is one reason the sub-agent is for lower-risk changes.
 
