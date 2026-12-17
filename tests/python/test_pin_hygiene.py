@@ -219,3 +219,58 @@ def test_the_scan_reaches_into_docs_subdirectories():
         "nested docs are outside the pin-hygiene scan:\n  "
         + "\n  ".join(str(m) for m in missing)
     )
+
+
+# ── copilot-instructions/README.md manual-adopt path (section3_copilot_readme) ──
+# The manual-adopt fallback fetches from a raw.githubusercontent.com URL,
+# which is path-style (`.../<ref>/<path>`) and has no `@` for USES_RE to key
+# on — a tag pinned there is invisible to every guard above. It is also not
+# the documented ACW_REF sync exception, so "tag/SHA" prose there is simply
+# wrong, not a narrower case of the sync's rule.
+RAW_GITHUBUSERCONTENT_RE = re.compile(
+    r"raw\.githubusercontent\.com/navapbc/ai-common-workflows/([^/\s\"'`#)\],]+)/"
+)
+
+
+def test_section3_copilot_readme_raw_url_ref_is_sha_or_placeholder():
+    """Negative/regression guard: a tag in the raw.githubusercontent.com URL
+    must be caught even though USES_RE cannot see this reference form."""
+    bad = [
+        (p, n, ref, line)
+        for p, n, ref, line in _scan(RAW_GITHUBUSERCONTENT_RE)
+        if not SHA_RE.match(ref) and ref not in PLACEHOLDERS
+    ]
+    assert not bad, (
+        "mutable raw.githubusercontent.com ref to ai-common-workflows (use a 40-char SHA):\n"
+        + "\n".join(f"  {p}:{n}  {ref}\n    {line}" for p, n, ref, line in bad)
+    )
+
+
+def test_section3_copilot_readme_raw_url_scan_finds_the_reference_form():
+    """Positive/sanity guard: the test above is vacuous if this regex ever
+    stops matching copilot-instructions/README.md's manual-adopt URL."""
+    assert _scan(RAW_GITHUBUSERCONTENT_RE), (
+        "no raw.githubusercontent.com ai-common-workflows reference found — "
+        "check RAW_GITHUBUSERCONTENT_RE or copilot-instructions/README.md"
+    )
+
+
+def test_section3_copilot_readme_manual_adopt_does_not_offer_tag_as_pin():
+    """Negative/regression guard: the manual-adopt path is not the ACW_REF
+    sync exception, so it must never say 'tag/SHA' — wording that reads as
+    license to use a mutable tag and contradicts docs/security.md's rule."""
+    text = (ROOT / "copilot-instructions" / "README.md").read_text().lower()
+    assert "tag/sha" not in text, (
+        "copilot-instructions/README.md offers 'tag/SHA' wording for the "
+        "manual-adopt path, which is not the ACW_REF sync exception and "
+        "must be pinned to a commit SHA only."
+    )
+
+
+def test_section3_copilot_readme_manual_adopt_still_points_to_the_sha_policy():
+    """Positive/sanity guard: true before and after the wording fix — removing
+    the bad 'tag/SHA' phrase must not silently drop pin guidance altogether.
+    Deliberately lenient (just "sha" + the doc pointer) so it does not also
+    assert the specific wording the negative test above governs."""
+    text = (ROOT / "copilot-instructions" / "README.md").read_text().lower()
+    assert "sha" in text and "docs/security.md" in text

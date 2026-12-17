@@ -165,3 +165,87 @@ def test_the_citation_capability_moved_rather_than_vanished(tree, pattern):
         f"no {tree} profile names a framework revision — the citation "
         "capability was removed from the floor without landing anywhere"
     )
+
+
+# Section 3 audit: ai-review-auth.instructions.md names `security`'s severity
+# ladder as authoritative ("apply the `security` perspective ... for the
+# comment format and severity ladder"), but hand-copies its own severity
+# placement for two findings instead of deferring to it. A log/error
+# statement that interpolates a credential or secret is CRITICAL per the
+# shared ladder; auth.md filed it under Medium. A SQL-injection finding is
+# HIGH per the shared ladder (injection, not RCE); auth.md filed it under
+# Critical. Either drift means two reviewers citing the "same" rubric reach
+# different severities for the same finding.
+_AUTH_FILE = next(
+    p
+    for p in FLOORS
+    if p.parts[-4] == "copilot-instructions" and p.name == "ai-review-auth.instructions.md"
+)
+_SECURITY_LADDER_FILE = _AUTH_FILE.parent / "ai-review-security.instructions.md"
+_SEVERITY_SECTION_RE = re.compile(r"^### (\w[\w\s-]*)-severity flags\s*$", re.M)
+
+
+def _severity_sections(text):
+    """Map each `### <Severity>-severity flags` heading to the body text below it."""
+    sections = {}
+    headings = list(_SEVERITY_SECTION_RE.finditer(text))
+    for i, m in enumerate(headings):
+        start = m.end()
+        end = headings[i + 1].start() if i + 1 < len(headings) else len(text)
+        sections[m.group(1)] = text[start:end]
+    return sections
+
+
+@pytest.mark.parametrize(
+    "finding,expected_severity,ladder_phrase",
+    [
+        pytest.param(
+            "Sensitive values (tokens, passwords, MFA codes) passed to logging calls",
+            "Critical",
+            "a new log/error statement that interpolates a sensitive credential or secret",
+            id="logging-secrets-is-critical",
+        ),
+        pytest.param(
+            "Direct SQL queries in the authn path constructed via string concatenation",
+            "High",
+            "significant injection (SQL/command/template) with no mitigation",
+            id="sql-injection-is-high",
+        ),
+    ],
+)
+def test_section3_base_auth_severity_matches_the_shared_ladder(
+    finding, expected_severity, ladder_phrase
+):
+    """auth.md must place each cross-checked finding under the severity
+    section the shared ladder in `ai-review-security.instructions.md` assigns
+    it, not a severity it copied by hand and let drift."""
+    assert ladder_phrase in _SECURITY_LADDER_FILE.read_text(), (
+        f"the shared ladder no longer contains {ladder_phrase!r}; "
+        "update this cross-check to match its current wording"
+    )
+    sections = _severity_sections(_AUTH_FILE.read_text())
+    found_in = [severity for severity, body in sections.items() if finding in body]
+    assert found_in == [expected_severity], (
+        f"{finding!r} found under {found_in} severity section(s) in auth.md, "
+        f"expected exactly [{expected_severity!r}] per the shared ladder"
+    )
+
+
+@pytest.mark.parametrize(
+    "finding",
+    [
+        pytest.param(
+            "Sensitive values (tokens, passwords, MFA codes) passed to logging calls",
+            id="logging-secrets",
+        ),
+        pytest.param(
+            "Direct SQL queries in the authn path constructed via string concatenation",
+            id="sql-injection",
+        ),
+    ],
+)
+def test_section3_base_auth_severity_cross_check_anchor_text_present(finding):
+    """Sanity check: each cross-checked finding's anchor text still exists
+    somewhere in auth.md. Guards the check above against going vacuous if the
+    finding is reworded or removed without updating the cross-check."""
+    assert finding in _AUTH_FILE.read_text()

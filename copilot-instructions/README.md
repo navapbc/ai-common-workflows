@@ -115,7 +115,7 @@ copy the files in once:
 
 ```bash
 mkdir -p .github/instructions/ai-review
-root="https://raw.githubusercontent.com/navapbc/ai-common-workflows/v1.0.0/copilot-instructions"
+root="https://raw.githubusercontent.com/navapbc/ai-common-workflows/<commit-sha>/copilot-instructions"  # v1.0.0
 
 # 1. The base set — always, regardless of profile.
 for f in security iac auth scripts; do
@@ -136,7 +136,9 @@ If you later switch profiles, delete the old
 `.github/instructions/ai-review/ai-review-*-additions.instructions.md` files before
 copying the new ones in — the sync workflow does this for you automatically.
 
-Pin the tag/SHA in that URL deliberately (see [`docs/security.md`](../docs/security.md)),
+Replace `<commit-sha>` in that URL with a full commit SHA from the release
+notes — never a tag; this manual path is not the sync's `ACW_REF` exception
+(see [`docs/security.md`](../docs/security.md#the-instruction-syncs-one-exception)) —
 and re-run to upgrade — the `ai-review-` prefix means it only ever overwrites
 these files.
 
