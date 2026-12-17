@@ -69,3 +69,7 @@ The grounding document is kept on the ticket, not in the repo. Never commit it, 
 If open questions belong to someone else, name who, so the user can send them on.
 
 If the grounding document contradicts the ticket, list each point where it does, so the user can correct the ticket. Planning and testing agents read both.
+
+## A requirement decided later
+
+A requirement is sometimes decided after the interview, for example while the change is planned. When the user brings one, add it to the saved grounding document under "Decided after the interview", as [GROUNDING-DOCUMENT.md](GROUNDING-DOCUMENT.md) says, and remind the user to attach the new version to the ticket. Do not run the interview again for it.

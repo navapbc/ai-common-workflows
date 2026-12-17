@@ -52,6 +52,11 @@ What nobody in the interview could answer, each with the person or role who woul
 ## Inferred, not confirmed
 
 Every statement above marked `(inferred)`, repeated here.
+
+## Decided after the interview
+
+Each requirement decided after the interview date, for example while the change was planned.
+One per line: `<date>: <what the change must do> (told: <name or role>)`.
 ```
 
 ## Rules
@@ -59,3 +64,9 @@ Every statement above marked `(inferred)`, repeated here.
 - Write "Nothing to record (told: <name>)" under a section the user said is empty. An empty section means it was not asked.
 - Cut any statement that would not change a test or a design choice.
 - Use the reporter's own words for their terms, followed by what the term means in the data.
+- A requirement decided after the interview goes under "Decided after the interview", and not only
+  into a plan or a conversation: testing agents read this document and no plan. The entry says what
+  the change must do, never how the code does it, and carries its date and the person who decided.
+  What a planning agent chose or assumed is not an entry until that person confirms it. An entry
+  that answers an open question or changes a statement above names it, and the statement above
+  stays as it was written.
