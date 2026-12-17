@@ -26,8 +26,8 @@ FIPS-approved algorithm choices — its guidance takes precedence.
   **OWASP A07:2021** + **A02:2021**.
 - Remote Code Execution via deserialization of session data, tokens, or
   cookies. **OWASP A08:2021**.
-- Direct SQL queries in the authn path constructed via string concatenation
-  with user-supplied input. **OWASP A03:2021**.
+- Sensitive values (tokens, passwords, MFA codes) passed to logging calls.
+  **OWASP A09:2021.**
 
 ### High-severity flags
 
@@ -58,6 +58,9 @@ FIPS-approved algorithm choices — its guidance takes precedence.
     (RC4, DES, 3DES, Blowfish). Prefer AES-GCM or ChaCha20-Poly1305.
   - TLS certificate verification disabled (`verify=False`,
     `rejectUnauthorized: false`), or TLS < 1.2.
+- **Injection (OWASP A03:2021):**
+  - Direct SQL queries in the authn path constructed via string concatenation
+    with user-supplied input.
 
 ### Medium-severity flags
 
@@ -67,8 +70,6 @@ FIPS-approved algorithm choices — its guidance takes precedence.
   indefinitely). **OWASP A07:2021.**
 - Verbose auth-failure errors that distinguish "user not found" from "wrong
   password" (enables enumeration).
-- Sensitive values (tokens, passwords, MFA codes) passed to logging calls.
-  **OWASP A09:2021.**
 - **Sensitive identifiers or PII (SSN, national ID, email, account number)
   embedded in JWT claims, session payloads, audit logs, error messages, or URL
   paths.** Auth code is a common leak path: identifiers get put in `sub` /
