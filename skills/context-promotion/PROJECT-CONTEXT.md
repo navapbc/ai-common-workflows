@@ -31,7 +31,8 @@ Edge cases that are ruled out, each with the reason. A testing agent writes no t
 
 ## High-risk areas
 
-Where a mistake would cost the most.
+Where a mistake would cost the most. If the team has a rule for when a whole change is high-risk,
+state it first.
 
 ## Terms
 
