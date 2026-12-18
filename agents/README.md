@@ -17,12 +17,12 @@ Pin to a commit, as for everything else in this repo.
 
 ## Start the testing agent
 
-There are two ways. Which one a change needs depends on how much is at stake if the change is wrong.
+There are two ways. Which one a change needs depends on its risk level: how much is at stake if the change is wrong. The agent does not guess that level. ["The risk level"](../skills/test-generation/SKILL.md#the-risk-level) in the test-generation skill says where it comes from. Write it on the ticket, so that every session reads the same one.
 
 | Way | How | Use it for |
 |---|---|---|
 | **A separate session** | The engineer runs `claude --agent testing-agent` in the repo and gives it the ticket. | A high-risk change. No other agent writes the task message or relays the result. |
-| **A sub-agent** | Another session delegates to `testing-agent`. The sub-agent starts with a fresh context, not a copy of that session's conversation. | A low or medium-risk change, where a shorter loop matters more. |
+| **A sub-agent** | Another session delegates to `testing-agent`. The sub-agent starts with a fresh context, not a copy of that session's conversation. | A change that the ticket or the engineer names as low or medium-risk, where a shorter loop matters more. |
 
 In both, start the agent in the checkout that holds the change: the code is written there, committed or not. Tests that come before the code (red-first) are the one exception, and there the agent starts before the change exists. A change is everything done for one ticket, not one line or one commit.
 
@@ -30,7 +30,7 @@ Give the agent the ticket as a file or as text, and the base: the branch or comm
 
 Do not describe how the change works: the agent takes its expected results from the ticket, its grounding document and the project context file, and a description of the code would lead it to test what the code does. It reads no plan either. A requirement decided after the grounding interview, for example while the change was planned, goes into the grounding document under ["Decided after the interview"](../skills/grounding-interview/GROUNDING-DOCUMENT.md), where the agent reads it.
 
-The skill stops twice for a person: to confirm the procedure, and to review the list of expected behaviors before any test is written. A sub-agent cannot wait for a person, so as a sub-agent the agent does not stop. It goes on with its own list, takes no answer from the session that started it, and starts its report by saying that no person reviewed the list. The review then happens once, when the engineer reads the report. This is one reason the sub-agent is for lower-risk changes.
+The skill stops twice for a person: to confirm the procedure, and to review the list of expected behaviors before any test is written. A sub-agent cannot wait for a person, so as a sub-agent the agent does not stop. It goes on with its own list, takes no answer from the session that started it, and starts its report by saying that no person reviewed the list. The review then happens once, when the engineer reads the report. This is one reason the sub-agent is for lower-risk changes, and a sub-agent that is started on a high-risk change says so at the start of its report.
 
 ### Which session starts the sub-agent
 

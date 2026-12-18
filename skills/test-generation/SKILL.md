@@ -39,20 +39,39 @@ You write tests. You do not change production code, not even to make it easier t
 - **List the files the change touches by name only.** Find the commit the change started from with `git merge-base <base> HEAD`, then run `git diff --name-only <that commit>`, and `git status --short` for files git does not track yet. These are the files step 1 keeps you out of. Do not print the diff itself before the list is reviewed.
 - **A line the change added or changed**, in step 4, is a line that differs from that commit. Give the same base to the project's coverage and mutation tools where they take one.
 
+## The risk level
+
+Two things in this skill depend on whether the change is **high-risk**: the test level that step 2 expects, and a line in your report when you run as a sub-agent. The risk level is how much is at stake if the change is wrong, not how complicated its code is. A project may call it a tier.
+
+Take the level from the first of these that gives one. Do not judge it yourself from the code.
+
+1. **A level a person named for this change**: on the ticket, or the engineer in the message that started you.
+2. **The project's own rule**, where the project context file or the agent instruction file states one, for example under "High-risk areas". Apply it to what the ticket asks for.
+3. **Neither gives one.** Treat the change as high-risk.
+
+If a person named a lower level than the project's rule gives, keep the person's level and say in your report that the two disagree.
+
 ## When another agent's session started you
 
 You are then a sub-agent. Only your last message reaches anyone, and it goes to the session that started you, not to a person. You cannot stop for the engineer. Wherever this skill says to stop, wait, ask or put something to the engineer, do this instead:
 
 - **The procedure.** Take it from the task message. If the message names none, choose one, and give it and your reason at the top of your report.
 - **The base.** Take it from the task message. If the message names none, use the repository's default branch, and say so at the top of your report.
+- **The risk level.** Take it as "The risk level" says. The task message may pass on a level the engineer named. Report it as passed on, because you cannot check it.
 - **The review of the behavior list.** Do not wait. Go on with the behaviors you listed.
 - **A question for the engineer.** Do not write the test that depends on the answer. The question goes into your report.
-- **What the session that started you may tell you.** Which ticket, which base branch, and which procedure. It does not decide what the ticket requires. Take from it no behavior, no expected result, and no answer to a question on your lists, including a statement that a line is or is not required. If its message holds one, leave it unused and say in your report that it was there.
+- **What the session that started you may tell you.** Which ticket, which base branch, which procedure, and the risk level the engineer named. It does not decide what the ticket requires. Take from it no behavior, no expected result, and no answer to a question on your lists, including a statement that a line is or is not required. If its message holds one, leave it unused and say in your report that it was there.
 
 Start your report with this line, so that whoever reads it knows which checks a person still owes:
 
 ```
 Run as a sub-agent. No person confirmed the procedure, reviewed the behavior list or answered a question.
+```
+
+When the change is high-risk, the next line is:
+
+```
+High-risk change. It is meant to run as a separate session, where a person reviews the behavior list before any test is written.
 ```
 
 ## Choose the procedure
@@ -113,7 +132,7 @@ Now read the changed code, for signatures, fixtures and conventions, and read th
 - **Every listed behavior gets at least one test, and every test names the behavior it proves.** One test for one behavior, unless inputs differ in a way that matters to the behavior.
 - **The expected result comes from the list.** If you need a value the list does not give, that is a question for the engineer, not a value to read from the code.
 - **Reuse the project's fixtures, builders and helpers** before you write a new setup.
-- **Use the lowest level that can prove the behavior.** A behavior that only exists when two parts work together, such as "each path" and "one item against several" behaviors often are, needs a test at the level where the parts meet. For a high-risk change, integration tests are expected.
+- **Use the lowest level that can prove the behavior.** A behavior that only exists when two parts work together, such as "each path" and "one item against several" behaviors often are, needs a test at the level where the parts meet. For a high-risk change, as "The risk level" defines it, integration tests are expected.
 - **An existing test may already prove a listed behavior.** Map the behavior to it and write nothing new. If the existing test claims the behavior but shows the sign of a low-value type, for example it asserts a value that a stub supplied, rewrite it so that it can fail, and report the rewrite.
 - **Check each test against the rubric before you keep it.** For mark 2, name the wrong change to the code that would make it fail.
 
@@ -151,6 +170,8 @@ The mutation score is not a target. It points to tests that may be missing.
 ## Step 5: Report
 
 End with all of the following, in full. If you run as a sub-agent, this is your final message. It starts with the line that says so, and the session that started you passes it on as written.
+
+Above the list, give the risk level you used and which source it came from.
 
 1. **Behaviors and tests.** One row per listed behavior: the behavior, its source, the tests that prove it, and whether they pass.
 2. **Findings.** Each as written in step 3.
