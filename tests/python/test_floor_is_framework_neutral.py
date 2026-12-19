@@ -249,3 +249,63 @@ def test_section3_base_auth_severity_cross_check_anchor_text_present(finding):
     somewhere in auth.md. Guards the check above against going vacuous if the
     finding is reworded or removed without updating the cross-check."""
     assert finding in _AUTH_FILE.read_text()
+
+
+# Section 3 audit: ai-review-scripts.instructions.md names `security`'s
+# severity ladder as authoritative ("apply the `security` perspective ... for
+# the comment format and severity ladder"), but its command-injection flag
+# contradicts it. The shared ladder lists "significant injection
+# (SQL/command/template) with no mitigation" as HIGH -- the exact same
+# command-injection case -- while scripts.md filed it under Critical. Same
+# drift shape as auth.md's SQL-injection finding above.
+_SCRIPTS_FILE = next(
+    p
+    for p in FLOORS
+    if p.parts[-4] == "copilot-instructions"
+    and p.name == "ai-review-scripts.instructions.md"
+)
+
+
+@pytest.mark.parametrize(
+    "finding,expected_severity,ladder_phrase",
+    [
+        pytest.param(
+            "**Command injection** via unquoted user-controlled values passed to external",
+            "High",
+            "significant injection (SQL/command/template) with no mitigation",
+            id="command-injection-is-high",
+        ),
+    ],
+)
+def test_section3_base_scripts_severity_matches_the_shared_ladder(
+    finding, expected_severity, ladder_phrase
+):
+    """scripts.md must place each cross-checked finding under the severity
+    section the shared ladder in `ai-review-security.instructions.md` assigns
+    it, not a severity it copied by hand and let drift."""
+    assert ladder_phrase in _SECURITY_LADDER_FILE.read_text(), (
+        f"the shared ladder no longer contains {ladder_phrase!r}; "
+        "update this cross-check to match its current wording"
+    )
+    sections = _severity_sections(_SCRIPTS_FILE.read_text())
+    found_in = [severity for severity, body in sections.items() if finding in body]
+    assert found_in == [expected_severity], (
+        f"{finding!r} found under {found_in} severity section(s) in scripts.md, "
+        f"expected exactly [{expected_severity!r}] per the shared ladder"
+    )
+
+
+@pytest.mark.parametrize(
+    "finding",
+    [
+        pytest.param(
+            "**Command injection** via unquoted user-controlled values passed to external",
+            id="command-injection",
+        ),
+    ],
+)
+def test_section3_base_scripts_severity_cross_check_anchor_text_present(finding):
+    """Sanity check: each cross-checked finding's anchor text still exists
+    somewhere in scripts.md. Guards the check above against going vacuous if
+    the finding is reworded or removed without updating the cross-check."""
+    assert finding in _SCRIPTS_FILE.read_text()
