@@ -103,13 +103,13 @@ def test_pr_checkout_does_not_persist_credentials(name, body):
     )
 
 
-def test_section3_sync_workflow_has_state_scoped_open_pr_lookup():
+def test_sync_workflow_has_state_scoped_open_pr_lookup():
     text = SYNC_WORKFLOW.read_text()
     assert 'gh pr list --head "${branch}" --state open' in text
     assert 'gh pr view "${branch}"' not in text
 
 
-def test_section3_sync_workflow_actions_checkout_are_sha_pinned():
+def test_sync_workflow_actions_checkout_are_sha_pinned():
     text = SYNC_WORKFLOW.read_text()
     pins = re.findall(r"uses:\s*actions/checkout@([0-9a-f]{40})", text)
     assert len(pins) == 2, (
@@ -117,7 +117,7 @@ def test_section3_sync_workflow_actions_checkout_are_sha_pinned():
     )
 
 
-def test_section3_sync_workflow_fallback_notice_mentions_non_toggle_failures():
+def test_sync_workflow_fallback_notice_mentions_non_toggle_failures():
     text = SYNC_WORKFLOW.read_text().lower()
     assert (
         "auth" in text

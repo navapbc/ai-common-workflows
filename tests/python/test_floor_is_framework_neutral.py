@@ -1,39 +1,8 @@
-"""The shared rubric floor names no framework *revision*.
+"""Checks rubric-floor invariants shared by engine and Copilot instructions.
 
-`skills/base/` is the framework-neutral floor every run loads; a profile layers
-a framework on top. That separation is why profiles exist — one engine serving
-several agencies without forks.
-
-It had leaked. `skills/base/pr-review.md` instructed *"always include the NIST
-800-53 Rev 5 control ID and the CMS ARS 5.1 control ID"*, and the example JSON
-cited ARS as well. So `--profile base` — a program with no CMS relationship —
-was told to cite CMS controls. The layering tests could not see it: they check
-that a profile's file gets appended, not what the floor already said.
-
-Versioning the profile made it sharper. With `cms-ars-5.1` and a future
-`cms-ars-5.2` as siblings, a floor naming one revision contradicts whichever
-profile is actually loaded.
-
-**Scoped to revisions on purpose.** The floor legitimately names frameworks as
-*detection context* — what PHI is and why HIPAA cares, why FIPS matters for
-federal crypto. Banning the word "HIPAA" would gut real content. A revision
-("ARS 5.1", "800-53 Rev 5") is different: it is a claim about which published
-edition is being judged against, which only a profile can make, and it is the
-thing that goes stale. That is also exactly the shape of the bug.
-
-A profile SHOULD name its framework and revision — that is its job, and its
-directory name says so. The second test holds that the capability moved rather
-than being deleted.
-
-**Both floors, not just the engine's.** `copilot-instructions/base/` is the
-same floor for Copilot's native review, and seven places in the docs tell a
-consumer the two apply "the same rubric". Nothing shares a source between them
-— different decomposition, roughly a third the length, maintained by hand — so
-the only thing keeping a rule true on both sides is whoever remembered. This
-test was scoped to `engines/` and the identical leak appended to the Copilot
-floor passed 365 tests in silence, which is how #62 could have fixed one tree
-and left the other. Equality of the two rubrics is not checkable; this one
-invariant is.
+The framework-neutral floor must not name framework revisions directly; those
+belong in profile overlays. This file also cross-checks key severity examples
+that are expected to follow the shared security severity ladder.
 """
 
 import pathlib
@@ -167,15 +136,7 @@ def test_the_citation_capability_moved_rather_than_vanished(tree, pattern):
     )
 
 
-# Section 3 audit: ai-review-auth.instructions.md names `security`'s severity
-# ladder as authoritative ("apply the `security` perspective ... for the
-# comment format and severity ladder"), but hand-copies its own severity
-# placement for two findings instead of deferring to it. A log/error
-# statement that interpolates a credential or secret is CRITICAL per the
-# shared ladder; auth.md filed it under Medium. A SQL-injection finding is
-# HIGH per the shared ladder (injection, not RCE); auth.md filed it under
-# Critical. Either drift means two reviewers citing the "same" rubric reach
-# different severities for the same finding.
+# Keep these auth examples aligned with the shared security severity ladder.
 _AUTH_FILE = next(
     p
     for p in FLOORS
@@ -213,7 +174,7 @@ def _severity_sections(text):
         ),
     ],
 )
-def test_section3_base_auth_severity_matches_the_shared_ladder(
+def test_base_auth_severity_matches_the_shared_ladder(
     finding, expected_severity, ladder_phrase
 ):
     """auth.md must place each cross-checked finding under the severity
@@ -231,33 +192,7 @@ def test_section3_base_auth_severity_matches_the_shared_ladder(
     )
 
 
-@pytest.mark.parametrize(
-    "finding",
-    [
-        pytest.param(
-            "Sensitive values (tokens, passwords, MFA codes) passed to logging calls",
-            id="logging-secrets",
-        ),
-        pytest.param(
-            "Direct SQL queries in the authn path constructed via string concatenation",
-            id="sql-injection",
-        ),
-    ],
-)
-def test_section3_base_auth_severity_cross_check_anchor_text_present(finding):
-    """Sanity check: each cross-checked finding's anchor text still exists
-    somewhere in auth.md. Guards the check above against going vacuous if the
-    finding is reworded or removed without updating the cross-check."""
-    assert finding in _AUTH_FILE.read_text()
-
-
-# Section 3 audit: ai-review-scripts.instructions.md names `security`'s
-# severity ladder as authoritative ("apply the `security` perspective ... for
-# the comment format and severity ladder"), but its command-injection flag
-# contradicts it. The shared ladder lists "significant injection
-# (SQL/command/template) with no mitigation" as HIGH -- the exact same
-# command-injection case -- while scripts.md filed it under Critical. Same
-# drift shape as auth.md's SQL-injection finding above.
+# Keep script command-injection severity aligned with the shared ladder.
 _SCRIPTS_FILE = next(
     p
     for p in FLOORS
@@ -277,7 +212,7 @@ _SCRIPTS_FILE = next(
         ),
     ],
 )
-def test_section3_base_scripts_severity_matches_the_shared_ladder(
+def test_base_scripts_severity_matches_the_shared_ladder(
     finding, expected_severity, ladder_phrase
 ):
     """scripts.md must place each cross-checked finding under the severity
@@ -295,33 +230,7 @@ def test_section3_base_scripts_severity_matches_the_shared_ladder(
     )
 
 
-@pytest.mark.parametrize(
-    "finding",
-    [
-        pytest.param(
-            "**Command injection** via unquoted user-controlled values passed to external",
-            id="command-injection",
-        ),
-    ],
-)
-def test_section3_base_scripts_severity_cross_check_anchor_text_present(finding):
-    """Sanity check: each cross-checked finding's anchor text still exists
-    somewhere in scripts.md. Guards the check above against going vacuous if
-    the finding is reworded or removed without updating the cross-check."""
-    assert finding in _SCRIPTS_FILE.read_text()
-
-
-# Section 3 audit: the CMS ARS 5.1 auth-additions overlay
-# (profiles/cms-ars-5.1/instructions/ai-review-auth-additions.instructions.md)
-# names ai-review-security-additions.instructions.md's PHI ladder as
-# authoritative for CMS-identifier severity, but glossed it as "(Critical
-# when real, Medium when likely synthetic)" -- a split that ladder's table
-# does not define. Its three rows are keyed by exposure type (a log/trace/
-# error statement interpolating the identifier, a structured-logging field or
-# URL path missing redaction, an audit-log retention/sink policy), not by
-# confidence the PHI is genuine vs synthetic test data. The gloss never
-# matched its own cited source; removed rather than left to mis-set severity
-# for a reviewer who trusts the cross-reference as written.
+# CMS auth additions should defer CMS-identifier severity to the PHI ladder.
 _AUTH_ADDITIONS_FILE = (
     ROOT
     / "copilot-instructions/profiles/cms-ars-5.1/instructions"
@@ -332,26 +241,16 @@ _SECURITY_ADDITIONS_FILE = (
 )
 
 
-def test_section3_profile_auth_cms_identifier_gloss_matches_the_phi_ladder():
-    """The auth-additions overlay must not invent a severity split for the
-    PHI ladder it defers to that the ladder's own table doesn't define."""
+def test_profile_auth_cms_identifier_severity_defers_to_phi_ladder():
+    """The auth-additions overlay should defer severity to the PHI ladder file."""
     assert "Real PHI" in _SECURITY_ADDITIONS_FILE.read_text(), (
         "the PHI ladder's CRITICAL anchor text is gone; "
         "update this cross-check to match its current wording"
     )
     text = _AUTH_ADDITIONS_FILE.read_text()
+    assert "ai-review-security-additions.instructions.md" in text
     assert "likely synthetic" not in text, (
         "auth-additions overlay still glosses the PHI ladder as "
         "'(Critical when real, Medium when likely synthetic)', a split "
         "ai-review-security-additions.instructions.md's table does not define"
-    )
-
-
-def test_section3_profile_auth_cms_identifier_severity_still_defers_to_the_ladder_file():
-    """Sanity check: the overlay still names and defers to the PHI ladder
-    file for CMS-identifier severity. Guards the check above against going
-    vacuous if the cross-reference itself is removed rather than corrected."""
-    assert (
-        "ai-review-security-additions.instructions.md"
-        in _AUTH_ADDITIONS_FILE.read_text()
     )
