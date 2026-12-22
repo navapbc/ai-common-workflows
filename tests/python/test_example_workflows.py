@@ -1,10 +1,9 @@
-"""The copy-paste workflows carry the settings every consumer needs.
+"""Copy-paste workflow checks for consumer-facing defaults.
 
-The quickstart and the examples are what teams actually paste into their own
-repositories, so anything they omit, every consumer rediscovers. Three
-settings were missing from all five security-review examples at once, which is
-how it goes: each is one line, nobody notices the absence, and the cost lands
-on people who are not in this repository.
+Most checks in this file enforce shared security-review workflow settings
+across example workflow files and YAML snippets in docs. Sync-workflow checks
+are separate and run against
+`examples/workflows/copilot-instructions-sync.yml`.
 
 - `concurrency` — the review is a metered model call. Without it, three pushes
   to a PR run three concurrent reviews that each cost money and post
@@ -39,9 +38,10 @@ def _sources():
     quickstart block — a doc snippet is copy-pasted exactly like a file is, so
     it has to meet the same bar.
 
-    Deliberately not extended to the test classifier or the instructions sync.
-    They have a different cost and cadence, and sweeping them in would assert
-    something nobody has reasoned about.
+    Deliberately not extended to the test classifier or instructions-sync
+    workflow in this source sweep. They have a different cost and cadence, and
+    sweeping them in would assert something nobody has reasoned about.
+    Sync-workflow behavior is covered by dedicated tests below.
     """
     out = []
     for p in sorted(EXAMPLES.glob("*.yml")):
