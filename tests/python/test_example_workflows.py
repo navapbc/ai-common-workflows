@@ -26,6 +26,7 @@ import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "examples" / "workflows"
+SYNC_WORKFLOW = EXAMPLES / "copilot-instructions-sync.yml"
 
 ACTION = "ai-common-workflows/workflows/security-compliance-review@"
 
@@ -99,4 +100,31 @@ def test_pr_checkout_does_not_persist_credentials(name, body):
         f"{name} checks out PR code without persist-credentials: false, so the "
         "AI phase could read a repo-write token from .git/config — the posture "
         "docs/security.md recommends everywhere else"
+    )
+
+
+def test_section3_sync_workflow_has_state_scoped_open_pr_lookup():
+    text = SYNC_WORKFLOW.read_text()
+    assert 'gh pr list --head "${branch}" --state open' in text
+    assert 'gh pr view "${branch}"' not in text
+
+
+def test_section3_sync_workflow_actions_checkout_are_sha_pinned():
+    text = SYNC_WORKFLOW.read_text()
+    pins = re.findall(r"uses:\s*actions/checkout@([0-9a-f]{40})", text)
+    assert len(pins) == 2, (
+        "sync workflow should pin both checkout steps by full 40-char SHA"
+    )
+
+
+def test_section3_sync_workflow_fallback_notice_mentions_non_toggle_failures():
+    text = SYNC_WORKFLOW.read_text().lower()
+    assert (
+        "auth" in text
+        and re.search(r"rate[- ]limit", text)
+        and "api" in text
+        and "outage" in text
+    ), (
+        "sync workflow fallback notice should not imply the Actions PR-creation "
+        "toggle is the only failure cause"
     )
