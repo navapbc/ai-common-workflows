@@ -309,3 +309,49 @@ def test_section3_base_scripts_severity_cross_check_anchor_text_present(finding)
     somewhere in scripts.md. Guards the check above against going vacuous if
     the finding is reworded or removed without updating the cross-check."""
     assert finding in _SCRIPTS_FILE.read_text()
+
+
+# Section 3 audit: the CMS ARS 5.1 auth-additions overlay
+# (profiles/cms-ars-5.1/instructions/ai-review-auth-additions.instructions.md)
+# names ai-review-security-additions.instructions.md's PHI ladder as
+# authoritative for CMS-identifier severity, but glossed it as "(Critical
+# when real, Medium when likely synthetic)" -- a split that ladder's table
+# does not define. Its three rows are keyed by exposure type (a log/trace/
+# error statement interpolating the identifier, a structured-logging field or
+# URL path missing redaction, an audit-log retention/sink policy), not by
+# confidence the PHI is genuine vs synthetic test data. The gloss never
+# matched its own cited source; removed rather than left to mis-set severity
+# for a reviewer who trusts the cross-reference as written.
+_AUTH_ADDITIONS_FILE = (
+    ROOT
+    / "copilot-instructions/profiles/cms-ars-5.1/instructions"
+    / "ai-review-auth-additions.instructions.md"
+)
+_SECURITY_ADDITIONS_FILE = (
+    _AUTH_ADDITIONS_FILE.parent / "ai-review-security-additions.instructions.md"
+)
+
+
+def test_section3_profile_auth_cms_identifier_gloss_matches_the_phi_ladder():
+    """The auth-additions overlay must not invent a severity split for the
+    PHI ladder it defers to that the ladder's own table doesn't define."""
+    assert "Real PHI" in _SECURITY_ADDITIONS_FILE.read_text(), (
+        "the PHI ladder's CRITICAL anchor text is gone; "
+        "update this cross-check to match its current wording"
+    )
+    text = _AUTH_ADDITIONS_FILE.read_text()
+    assert "likely synthetic" not in text, (
+        "auth-additions overlay still glosses the PHI ladder as "
+        "'(Critical when real, Medium when likely synthetic)', a split "
+        "ai-review-security-additions.instructions.md's table does not define"
+    )
+
+
+def test_section3_profile_auth_cms_identifier_severity_still_defers_to_the_ladder_file():
+    """Sanity check: the overlay still names and defers to the PHI ladder
+    file for CMS-identifier severity. Guards the check above against going
+    vacuous if the cross-reference itself is removed rather than corrected."""
+    assert (
+        "ai-review-security-additions.instructions.md"
+        in _AUTH_ADDITIONS_FILE.read_text()
+    )
