@@ -219,3 +219,29 @@ def test_the_scan_reaches_into_docs_subdirectories():
         "nested docs are outside the pin-hygiene scan:\n  "
         + "\n  ".join(str(m) for m in missing)
     )
+
+
+# copilot-instructions/README.md manual-adopt path uses raw.githubusercontent
+# path refs (`.../<ref>/<path>`), so this needs a dedicated check instead of
+# the `uses: ...@<ref>` matcher above.
+RAW_GITHUBUSERCONTENT_RE = re.compile(
+    r"raw\.githubusercontent\.com/navapbc/ai-common-workflows/([^/\s\"'`#)\],]+)/"
+)
+
+
+def test_copilot_readme_manual_adopt_raw_url_ref_is_sha_or_placeholder():
+    hits = _scan(RAW_GITHUBUSERCONTENT_RE)
+    assert hits, (
+        "no raw.githubusercontent.com ai-common-workflows reference found — "
+        "check RAW_GITHUBUSERCONTENT_RE or copilot-instructions/README.md"
+    )
+
+    bad = [
+        (p, n, ref, line)
+        for p, n, ref, line in hits
+        if not SHA_RE.match(ref) and ref not in PLACEHOLDERS
+    ]
+    assert not bad, (
+        "mutable raw.githubusercontent.com ref to ai-common-workflows (use a 40-char SHA):\n"
+        + "\n".join(f"  {p}:{n}  {ref}\n    {line}" for p, n, ref, line in bad)
+    )

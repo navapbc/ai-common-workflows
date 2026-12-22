@@ -45,16 +45,17 @@ Total in scope: **126 files** (138 tracked outside `jenkins-plugin/`, minus 12 e
 
 ## Priority 3 — Copilot instructions and syncing
 
-- [ ] copilot-instructions/README.md
-- [ ] copilot-instructions/base/instructions/ai-review-auth.instructions.md
-- [ ] copilot-instructions/base/instructions/ai-review-iac.instructions.md
-- [ ] copilot-instructions/base/instructions/ai-review-scripts.instructions.md
-- [ ] copilot-instructions/base/instructions/ai-review-security.instructions.md
-- [ ] copilot-instructions/profiles/baseline/README.md
-- [ ] copilot-instructions/profiles/cms-ars-5.1/instructions/ai-review-auth-additions.instructions.md
-- [ ] copilot-instructions/profiles/cms-ars-5.1/instructions/ai-review-iac-additions.instructions.md
-- [ ] copilot-instructions/profiles/cms-ars-5.1/instructions/ai-review-security-additions.instructions.md
-- [ ] examples/workflows/copilot-instructions-sync.yml
+- [X] copilot-instructions/README.md
+- [X] copilot-instructions/base/instructions/ai-review-auth.instructions.md
+- [X] copilot-instructions/base/instructions/ai-review-iac.instructions.md
+- [X] copilot-instructions/base/instructions/ai-review-scripts.instructions.md
+- [X] copilot-instructions/base/instructions/ai-review-security.instructions.md
+- [X] copilot-instructions/profiles/baseline/README.md
+- [X] copilot-instructions/profiles/cms-ars-5.1/instructions/ai-review-auth-additions.instructions.md
+- [X] copilot-instructions/profiles/cms-ars-5.1/instructions/ai-review-iac-additions.instructions.md
+- [X] copilot-instructions/profiles/cms-ars-5.1/instructions/ai-review-security-additions.instructions.md
+- [X] examples/workflows/copilot-instructions-sync.yml
+
 
 ## Priority 4 — Consumer examples (what adopters copy)
 

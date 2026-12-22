@@ -177,8 +177,9 @@ jobs:
               --body "Automated sync of \`.github/instructions/ai-review-*.instructions.md\` from ${ACW_REPO}@\`${ACW_REF}\` (profile: \`${PROFILE}\`). Review and merge as usual."; then
             echo "Sync PR opened."
           else
-            # Typically: "GitHub Actions is not permitted to create or approve
-            # pull requests" (the default-off repo toggle). The branch IS
-            # pushed — surface a one-click link instead of failing the run.
-            echo "::notice::Could not auto-create the PR (see log). The branch '${branch}' is pushed — open the PR here: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/${branch}?expand=1 (or add a COPILOT_SYNC_TOKEN secret / enable PR creation for Actions; see this workflow's header)."
+            # The branch IS pushed even when PR creation fails. Keep the run
+            # green and surface a one-click recovery path. Common causes are:
+            # Actions PR-creation disabled, token scope/identity mismatch, or
+            # transient API/rate-limit outages.
+            echo "::warning::Could not auto-create the PR (see log for the exact gh error). The branch '${branch}' is pushed — open the PR here: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/compare/${branch}?expand=1. Common causes: Actions PR-creation is disabled, token auth/scope is insufficient, or a GitHub API/rate-limit outage. See this workflow's header for options."
           fi

@@ -41,6 +41,6 @@ expose the identifier in access logs, browser history, referrer headers, and
 APM traces. Use opaque internal IDs in URLs; resolve to MBI server-side.
 
 Severity follows the PHI ladder in
-`ai-review-security-additions.instructions.md` (Critical when real, Medium
-when likely synthetic) rather than the base file's flat Medium.
+`ai-review-security-additions.instructions.md` rather than the base file's
+flat Medium.
 **NIST AU-3, AU-9, IA-4, SI-11; HIPAA § 164.312(b).**

@@ -1,10 +1,9 @@
-"""The copy-paste workflows carry the settings every consumer needs.
+"""Copy-paste workflow checks for consumer-facing defaults.
 
-The quickstart and the examples are what teams actually paste into their own
-repositories, so anything they omit, every consumer rediscovers. Three
-settings were missing from all five security-review examples at once, which is
-how it goes: each is one line, nobody notices the absence, and the cost lands
-on people who are not in this repository.
+Most checks in this file enforce shared security-review workflow settings
+across example workflow files and YAML snippets in docs. Sync-workflow checks
+are separate and run against
+`examples/workflows/copilot-instructions-sync.yml`.
 
 - `concurrency` — the review is a metered model call. Without it, three pushes
   to a PR run three concurrent reviews that each cost money and post
@@ -26,6 +25,7 @@ import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 EXAMPLES = ROOT / "examples" / "workflows"
+SYNC_WORKFLOW = EXAMPLES / "copilot-instructions-sync.yml"
 
 ACTION = "ai-common-workflows/workflows/security-compliance-review@"
 
@@ -38,9 +38,10 @@ def _sources():
     quickstart block — a doc snippet is copy-pasted exactly like a file is, so
     it has to meet the same bar.
 
-    Deliberately not extended to the test classifier or the instructions sync.
-    They have a different cost and cadence, and sweeping them in would assert
-    something nobody has reasoned about.
+    Deliberately not extended to the test classifier or instructions-sync
+    workflow in this source sweep. They have a different cost and cadence, and
+    sweeping them in would assert something nobody has reasoned about.
+    Sync-workflow behavior is covered by dedicated tests below.
     """
     out = []
     for p in sorted(EXAMPLES.glob("*.yml")):
@@ -99,4 +100,31 @@ def test_pr_checkout_does_not_persist_credentials(name, body):
         f"{name} checks out PR code without persist-credentials: false, so the "
         "AI phase could read a repo-write token from .git/config — the posture "
         "docs/security.md recommends everywhere else"
+    )
+
+
+def test_sync_workflow_has_state_scoped_open_pr_lookup():
+    text = SYNC_WORKFLOW.read_text()
+    assert 'gh pr list --head "${branch}" --state open' in text
+    assert 'gh pr view "${branch}"' not in text
+
+
+def test_sync_workflow_actions_checkout_are_sha_pinned():
+    text = SYNC_WORKFLOW.read_text()
+    pins = re.findall(r"uses:\s*actions/checkout@([0-9a-f]{40})", text)
+    assert len(pins) == 2, (
+        "sync workflow should pin both checkout steps by full 40-char SHA"
+    )
+
+
+def test_sync_workflow_fallback_notice_mentions_non_toggle_failures():
+    text = SYNC_WORKFLOW.read_text().lower()
+    assert (
+        "auth" in text
+        and re.search(r"rate[- ]limit", text)
+        and "api" in text
+        and "outage" in text
+    ), (
+        "sync workflow fallback notice should not imply the Actions PR-creation "
+        "toggle is the only failure cause"
     )

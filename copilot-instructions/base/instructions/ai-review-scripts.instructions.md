@@ -18,15 +18,15 @@ the pipeline.
 - **Safety bypass paths.** Anything that lets a script exit 0 (report success)
   without actually doing its job — e.g. catching all errors with `|| true` /
   `|| exit 0` that masks a real failure, or removing a fail-safe default.
-- **Command injection** via unquoted user-controlled values passed to external
-  commands. Paths, ref names, and environment variables can all contain shell
-  metacharacters.
 - **Disabled `set -euo pipefail`.** A change that removes any of these flags
   from a script that had them is a critical regression.
 - **Hardcoded secrets** in any script.
 
 ### High-severity flags
 
+- **Command injection** via unquoted user-controlled values passed to external
+  commands. Paths, ref names, and environment variables can all contain shell
+  metacharacters.
 - **Unquoted variable expansions** that should be quoted — especially
   `${file}`, `${ref}`, anything from `$1..$N`, and anything read from
   `git diff`:
